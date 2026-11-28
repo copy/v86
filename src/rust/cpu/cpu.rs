@@ -4801,6 +4801,7 @@ pub unsafe fn reset_cpu() {
 
     *pat = 0x0007_0406_0007_0406;
     *efer = 0;
+    *apic_enabled = *acpi_enabled;
 
     set_tsc(0, 0);
 
