@@ -479,9 +479,9 @@ impl WasmBuilder {
 
     pub fn write_memory_import(&mut self) {
         self.output.push(1);
-        self.output.push('e' as u8);
+        self.output.push(b'e');
         self.output.push(1);
-        self.output.push('m' as u8);
+        self.output.push(b'm');
 
         self.output.push(op::EXT_MEMORY);
 
@@ -497,7 +497,7 @@ impl WasmBuilder {
 
     fn write_import_entry(&mut self, fn_name: &str, type_index: FunctionType) -> u16 {
         self.output.push(1); // length of module name
-        self.output.push('e' as u8); // module name
+        self.output.push(b'e'); // module name
         self.output.push(fn_name.len().safe_to_u8());
         self.output.extend(fn_name.as_bytes());
         self.output.push(op::EXT_FUNCTION);
@@ -525,7 +525,7 @@ impl WasmBuilder {
         self.output.push(1); // count of table: just one function exported
 
         self.output.push(1); // length of exported function name
-        self.output.push('f' as u8); // function name
+        self.output.push(b'f'); // function name
         self.output.push(op::EXT_FUNCTION);
 
         // index of the exported function
