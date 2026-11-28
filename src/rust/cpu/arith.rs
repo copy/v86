@@ -363,8 +363,8 @@ pub unsafe fn bcd_aam(imm8: i32) {
     }
     else {
         let temp = read_reg8(AL);
-        write_reg8(AH, temp as i32 / imm8);
-        write_reg8(AL, temp as i32 % imm8);
+        write_reg8(AH, temp / imm8);
+        write_reg8(AL, temp % imm8);
         *last_result = read_reg8(AL);
         *last_op_size = OPSIZE_8;
         *flags_changed = FLAGS_ALL & !1 & !FLAG_ADJUST & !FLAG_OVERFLOW;
@@ -697,7 +697,7 @@ pub unsafe fn idiv16_without_fault(source_operand: i32) -> bool {
         return false;
     }
     write_reg16(AX, result);
-    write_reg16(DX, (target_operand % source_operand) as i32);
+    write_reg16(DX, target_operand % source_operand);
     return true;
 }
 pub unsafe fn idiv16(source_operand: i32) {

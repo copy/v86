@@ -389,7 +389,7 @@ impl SegmentSelector {
     pub fn of_u16(raw: u16) -> SegmentSelector { SegmentSelector { raw } }
     pub fn rpl(&self) -> u8 { (self.raw & 3) as u8 }
     pub fn is_gdt(&self) -> bool { (self.raw & 4) == 0 }
-    pub fn descriptor_offset(&self) -> u16 { (self.raw & !7) as u16 }
+    pub fn descriptor_offset(&self) -> u16 { self.raw & !7 }
 
     pub fn is_null(&self) -> bool { self.is_gdt() && self.descriptor_offset() == 0 }
 }
@@ -462,7 +462,7 @@ impl InterruptDescriptor {
     pub fn offset(&self) -> i32 { (self.raw & 0xffff | self.raw >> 32 & 0xffff0000) as i32 }
     pub fn selector(&self) -> u16 { (self.raw >> 16 & 0xffff) as u16 }
     pub fn access_byte(&self) -> u8 { (self.raw >> 40 & 0xff) as u8 }
-    pub fn dpl(&self) -> u8 { (self.access_byte() >> 5 & 3) as u8 }
+    pub fn dpl(&self) -> u8 { self.access_byte() >> 5 & 3 }
     pub fn gate_type(&self) -> u8 { self.access_byte() & 7 }
     pub fn is_32(&self) -> bool { self.access_byte() & 8 == 8 }
     pub fn is_present(&self) -> bool { self.access_byte() & 0x80 == 0x80 }
@@ -2317,7 +2317,7 @@ pub unsafe fn do_page_walk(
         | if has_code { TLB_HAS_CODE } else { 0 }
         | if no_exec { TLB_NO_EXEC } else { 0 };
 
-    let tlb_entry = (high + memory::mem8 as u32) as i32 ^ page << 12 | info_bits as i32;
+    let tlb_entry = (high + memory::mem8 as u32) as i32 ^ page << 12 | info_bits;
 
     dbg_assert!((high ^ (page as u32) << 12) & 0xFFF == 0);
     if side_effects {
@@ -2652,7 +2652,7 @@ pub unsafe fn lookup_segment_selector(
     else {
         (
             *segment_offsets.offset(LDTR as isize) as u32,
-            *segment_limits.offset(LDTR as isize) as u32,
+            *segment_limits.offset(LDTR as isize),
         )
     };
 
@@ -2980,7 +2980,7 @@ pub unsafe fn load_pdpte(cr3: i32) {
         // bits 3 (PWT) and 4 (PCD) are valid in PDPTE; ignore them (no cache emulation)
         pdpt_entry &= !0b11000;
         dbg_assert!(
-            pdpt_entry as u64 & 0xFFFF_FFFF_0000_0000 == 0,
+            pdpt_entry & 0xFFFF_FFFF_0000_0000 == 0,
             "Unsupported: PDPT entry larger than 32 bits: {:#018x}",
             pdpt_entry
         );
@@ -3474,7 +3474,7 @@ pub unsafe fn trigger_gp(code: i32) {
 pub unsafe fn virt_boundary_read16(low: u32, high: u32) -> i32 {
     dbg_assert!(low & 0xFFF == 0xFFF);
     dbg_assert!(high & 0xFFF == 0);
-    return memory::read8(low as u32) | memory::read8(high as u32) << 8;
+    return memory::read8(low) | memory::read8(high) << 8;
 }
 
 #[cold]
@@ -3496,40 +3496,40 @@ pub unsafe fn virt_boundary_read32s(low: u32, high: u32) -> i32 {
         // 0xFFE
         mid = virt_boundary_read16(low + 1, high - 1)
     }
-    return memory::read8(low as u32) | mid << 8 | memory::read8(high as u32) << 24;
+    return memory::read8(low) | mid << 8 | memory::read8(high) << 24;
 }
 
 #[cold]
 pub unsafe fn virt_boundary_write16(low: u32, high: u32, value: i32) {
     dbg_assert!(low & 0xFFF == 0xFFF);
     dbg_assert!(high & 0xFFF == 0);
-    memory::write8(low as u32, value);
-    memory::write8(high as u32, value >> 8);
+    memory::write8(low, value);
+    memory::write8(high, value >> 8);
 }
 
 #[cold]
 pub unsafe fn virt_boundary_write32(low: u32, high: u32, value: i32) {
     dbg_assert!(low & 0xFFF >= 0xFFD);
     dbg_assert!(high - 3 & 0xFFF == low & 0xFFF);
-    memory::write8(low as u32, value);
+    memory::write8(low, value);
     if 0 != low & 1 {
         if 0 != low & 2 {
             // 0xFFF
-            memory::write8((high - 2) as u32, value >> 8);
-            memory::write8((high - 1) as u32, value >> 16);
+            memory::write8(high - 2, value >> 8);
+            memory::write8(high - 1, value >> 16);
         }
         else {
             // 0xFFD
-            memory::write8((low + 1) as u32, value >> 8);
-            memory::write8((low + 2) as u32, value >> 16);
+            memory::write8(low + 1, value >> 8);
+            memory::write8(low + 2, value >> 16);
         }
     }
     else {
         // 0xFFE
-        memory::write8((low + 1) as u32, value >> 8);
-        memory::write8((high - 1) as u32, value >> 16);
+        memory::write8(low + 1, value >> 8);
+        memory::write8(high - 1, value >> 16);
     }
-    memory::write8(high as u32, value >> 24);
+    memory::write8(high, value >> 24);
 }
 
 pub unsafe fn safe_read8(addr: i32) -> OrPageFault<i32> {
@@ -3747,10 +3747,7 @@ pub unsafe fn safe_read_slow_jit(
                 scratch.offset(addr_low as isize & 0xFFF) as *mut u16,
                 memory::read16(addr_low) as u16,
             ),
-            8 => {
-                *(scratch.offset(addr_low as isize & 0xFFF) as *mut u8) =
-                    memory::read8(addr_low) as u8
-            },
+            8 => *scratch.offset(addr_low as isize & 0xFFF) = memory::read8(addr_low) as u8,
             _ => {
                 dbg_assert!(false);
             },
@@ -3789,7 +3786,7 @@ pub unsafe fn get_phys_eip_slow_jit(addr: i32) -> i32 {
     match translate_address_fetch_jit(addr) {
         Err(()) => 1,
         Ok(addr_low) => {
-            dbg_assert!(!memory::in_mapped_range(addr_low as u32)); // same assumption as in read_imm8
+            dbg_assert!(!memory::in_mapped_range(addr_low)); // same assumption as in read_imm8
             ((addr_low as i32 + memory::mem8 as i32) ^ addr) & !0xFFF
         },
     }
@@ -3991,7 +3988,7 @@ pub unsafe fn safe_write8(addr: i32, value: i32) -> OrPageFault<()> {
             jit::jit_dirty_page(Page::page_of(phys_addr));
         }
         else {
-            dbg_assert!(!jit::jit_page_has_code(Page::page_of(phys_addr as u32)));
+            dbg_assert!(!jit::jit_page_has_code(Page::page_of(phys_addr)));
         }
         memory::write8_no_mmap_or_dirty_check(phys_addr, value);
     };
@@ -4012,7 +4009,7 @@ pub unsafe fn safe_write16(addr: i32, value: i32) -> OrPageFault<()> {
             jit::jit_dirty_page(Page::page_of(phys_addr));
         }
         else {
-            dbg_assert!(!jit::jit_page_has_code(Page::page_of(phys_addr as u32)));
+            dbg_assert!(!jit::jit_page_has_code(Page::page_of(phys_addr)));
         }
         memory::write16_no_mmap_or_dirty_check(phys_addr, value);
     };
@@ -4036,7 +4033,7 @@ pub unsafe fn safe_write32(addr: i32, value: i32) -> OrPageFault<()> {
             jit::jit_dirty_page(Page::page_of(phys_addr));
         }
         else {
-            dbg_assert!(!jit::jit_page_has_code(Page::page_of(phys_addr as u32)));
+            dbg_assert!(!jit::jit_page_has_code(Page::page_of(phys_addr)));
         }
         memory::write32_no_mmap_or_dirty_check(phys_addr, value);
     };
@@ -4059,7 +4056,7 @@ pub unsafe fn safe_write64(addr: i32, value: u64) -> OrPageFault<()> {
                 jit::jit_dirty_page(Page::page_of(phys_addr));
             }
             else {
-                dbg_assert!(!jit::jit_page_has_code(Page::page_of(phys_addr as u32)));
+                dbg_assert!(!jit::jit_page_has_code(Page::page_of(phys_addr)));
             }
             memory::write64_no_mmap_or_dirty_check(phys_addr, value);
         }
@@ -4083,7 +4080,7 @@ pub unsafe fn safe_write128(addr: i32, value: reg128) -> OrPageFault<()> {
                 jit::jit_dirty_page(Page::page_of(phys_addr));
             }
             else {
-                dbg_assert!(!jit::jit_page_has_code(Page::page_of(phys_addr as u32)));
+                dbg_assert!(!jit::jit_page_has_code(Page::page_of(phys_addr)));
             }
             memory::write128_no_mmap_or_dirty_check(phys_addr, value);
         }
@@ -4106,7 +4103,7 @@ pub unsafe fn safe_read_write8(addr: i32, instruction: &dyn Fn(i32) -> i32) {
             jit::jit_dirty_page(Page::page_of(phys_addr));
         }
         else {
-            dbg_assert!(!jit::jit_page_has_code(Page::page_of(phys_addr as u32)));
+            dbg_assert!(!jit::jit_page_has_code(Page::page_of(phys_addr)));
         }
         memory::write8_no_mmap_or_dirty_check(phys_addr, value);
     }
@@ -4133,7 +4130,7 @@ pub unsafe fn safe_read_write16(addr: i32, instruction: &dyn Fn(i32) -> i32) {
                 jit::jit_dirty_page(Page::page_of(phys_addr));
             }
             else {
-                dbg_assert!(!jit::jit_page_has_code(Page::page_of(phys_addr as u32)));
+                dbg_assert!(!jit::jit_page_has_code(Page::page_of(phys_addr)));
             }
             memory::write16_no_mmap_or_dirty_check(phys_addr, value);
         };
@@ -4161,7 +4158,7 @@ pub unsafe fn safe_read_write32(addr: i32, instruction: &dyn Fn(i32) -> i32) {
                 jit::jit_dirty_page(Page::page_of(phys_addr));
             }
             else {
-                dbg_assert!(!jit::jit_page_has_code(Page::page_of(phys_addr as u32)));
+                dbg_assert!(!jit::jit_page_has_code(Page::page_of(phys_addr)));
             }
             memory::write32_no_mmap_or_dirty_check(phys_addr, value);
         };
@@ -4429,8 +4426,8 @@ pub unsafe fn read_tsc() -> u64 {
         if TSC_VERBOSE_LOGGING || tsc_last_extra >= tsc_resolution {
             dbg_log!(
                 "rdtsc: jump from {}+{} to {} (diff {}, {}%)",
-                tsc_last_value as u64,
-                tsc_last_extra as u64,
+                { tsc_last_value },
+                { tsc_last_extra },
                 value,
                 value - (tsc_last_value + tsc_last_extra),
                 (100 * tsc_last_extra) / tsc_resolution,

@@ -2119,7 +2119,7 @@ fn gen_bit_rmw(
             ctx.builder.add_i32();
         },
         &LocalOrImmediate::Immediate(imm8) => {
-            let offset = (imm8 as i32 & (opsize - 1)) >> 3;
+            let offset = (imm8 & (opsize - 1)) >> 3;
             if offset != 0 {
                 ctx.builder.const_i32(offset);
                 ctx.builder.add_i32();
@@ -3004,7 +3004,7 @@ pub fn instr32_8C_reg_jit(ctx: &mut JitContext, r1: u32, r2: u32) {
 
 pub fn instr_8E_mem_jit(ctx: &mut JitContext, modrm_byte: ModrmByte, r: u32) {
     codegen::gen_move_registers_from_locals_to_memory(ctx);
-    if r == SS as u32 {
+    if r == SS {
         codegen::gen_debug_clear_in_jit(ctx.builder);
     }
     codegen::gen_modrm_resolve(ctx, modrm_byte);
@@ -3013,7 +3013,7 @@ pub fn instr_8E_mem_jit(ctx: &mut JitContext, modrm_byte: ModrmByte, r: u32) {
 }
 pub fn instr_8E_reg_jit(ctx: &mut JitContext, r1: u32, r: u32) {
     codegen::gen_move_registers_from_locals_to_memory(ctx);
-    if r == SS as u32 {
+    if r == SS {
         codegen::gen_debug_clear_in_jit(ctx.builder);
     }
     codegen::gen_fn2_const(ctx.builder, "instr_8E_reg", r1, r);
