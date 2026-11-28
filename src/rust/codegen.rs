@@ -1441,7 +1441,7 @@ pub fn gen_task_switch_test(ctx: &mut JitContext) {
     // generate if(cr[0] & (CR0_EM | CR0_TS)) { task_switch_test_jit(); goto exit_with_fault; }
     let cr0_offset = global_pointers::get_creg_offset(0);
 
-    dbg_assert!(regs::CR0_EM | regs::CR0_TS <= 0xFF);
+    dbg_assert!((regs::CR0_EM | regs::CR0_TS) & !0xFF == 0);
     ctx.builder.load_fixed_u8(cr0_offset);
     ctx.builder.const_i32((regs::CR0_EM | regs::CR0_TS) as i32);
     ctx.builder.and_i32();
@@ -1463,7 +1463,7 @@ pub fn gen_task_switch_test_mmx(ctx: &mut JitContext) {
     // generate if(cr[0] & (CR0_EM | CR0_TS)) { task_switch_test_mmx_jit(); goto exit_with_fault; }
     let cr0_offset = global_pointers::get_creg_offset(0);
 
-    dbg_assert!(regs::CR0_EM | regs::CR0_TS <= 0xFF);
+    dbg_assert!((regs::CR0_EM | regs::CR0_TS) & !0xFF == 0);
     ctx.builder.load_fixed_u8(cr0_offset);
     ctx.builder.const_i32((regs::CR0_EM | regs::CR0_TS) as i32);
     ctx.builder.and_i32();

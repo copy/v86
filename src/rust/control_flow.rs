@@ -27,7 +27,7 @@ fn rev_graph_edges(nodes: &Graph) -> Graph {
     rev_nodes
 }
 
-pub fn make_graph(basic_blocks: &Vec<BasicBlock>) -> Graph {
+pub fn make_graph(basic_blocks: &[BasicBlock]) -> Graph {
     let mut nodes = Graph::new();
     let mut entry_edges = Set::new();
 
@@ -146,7 +146,7 @@ impl WasmStructure {
 /// - No two nested loops at the beginning
 /// - No empty blocks or loops
 /// - The entry node block is not present
-pub fn assert_invariants(blocks: &Vec<WasmStructure>) {
+pub fn assert_invariants(blocks: &[WasmStructure]) {
     fn check(node: &WasmStructure, in_tail_block: bool, in_head_loop: bool, is_first: bool) {
         match node {
             WasmStructure::Block(children) => {
@@ -345,10 +345,7 @@ pub fn loopify(nodes: &Graph) -> Vec<WasmStructure> {
 }
 
 pub fn blockify(blocks: &mut Vec<WasmStructure>, edges: &Graph) {
-    let mut cached_branches: Vec<HashSet<u32>> = Vec::new();
-    for i in 0..blocks.len() {
-        cached_branches.push(blocks[i].branches(edges));
-    }
+    let mut cached_branches: Vec<HashSet<u32>> = blocks.iter().map(|b| b.branches(edges)).collect();
 
     let mut i = 0;
     while i < blocks.len() {
@@ -361,21 +358,15 @@ pub fn blockify(blocks: &mut Vec<WasmStructure>, edges: &Graph) {
             | WasmStructure::Block(blocks) => blockify(blocks, edges),
         }
 
-        let source = {
-            let mut source = None;
-            for j in 0..i {
-                if blocks[i].head().any(|bb| cached_branches[j].contains(&bb)) {
-                    source = Some(j);
-                    break;
-                }
-            }
-            match source {
-                Some(s) => s,
-                None => {
-                    i += 1;
-                    continue;
-                },
-            }
+        let source = match cached_branches[..i]
+            .iter()
+            .position(|branches| blocks[i].head().any(|bb| branches.contains(&bb)))
+        {
+            Some(s) => s,
+            None => {
+                i += 1;
+                continue;
+            },
         };
 
         // This is optional: Avoid putting a single basic block into a block
