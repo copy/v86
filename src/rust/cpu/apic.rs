@@ -616,7 +616,7 @@ fn acknowledge_irq_internal(apic: &mut Apic) -> Option<u8> {
     };
 
     if let Some(highest_isr) = highest_isr(apic) {
-        if highest_isr >= highest_irr {
+        if highest_isr & 0xF0 >= highest_irr & 0xF0 {
             if APIC_LOG_VERBOSE {
                 dbg_log!("Higher isr, isr={:x} irr={:x}", highest_isr, highest_irr);
             }
