@@ -23,7 +23,7 @@ const MALLOC_ALIGN: usize = 16;
 pub unsafe fn v86_malloc(size: u32) -> u32 {
     let layout = alloc::Layout::from_size_align(size as usize + 4, MALLOC_ALIGN).unwrap();
     let addr = alloc::alloc(layout);
-    *(addr as *mut u32) = size as u32;
+    *(addr as *mut u32) = size;
     addr as u32 + 4
 }
 #[no_mangle]

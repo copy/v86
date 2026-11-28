@@ -2442,9 +2442,9 @@ pub unsafe fn set_jit_config(index: u32, value: u32) {
 pub unsafe fn get_jit_config(index: u32) -> u32 {
     match index {
         0 => JIT_DISABLED as u32,
-        1 => MAX_PAGES as u32,
+        1 => MAX_PAGES,
         2 => JIT_USE_LOOP_SAFETY as u32,
-        3 => MAX_EXTRA_BASIC_BLOCKS as u32,
+        3 => MAX_EXTRA_BASIC_BLOCKS,
         _ => 0,
     }
 }

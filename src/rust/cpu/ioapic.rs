@@ -271,7 +271,7 @@ fn write32_internal(ioapic: &mut Ioapic, apic: &mut apic::Apic, addr: u32, value
                     ioapic.ioredtbl_destination[irq as usize] = value & 0xFF000000;
                 }
                 else {
-                    let old_value = ioapic.ioredtbl_config[irq as usize] as u32;
+                    let old_value = ioapic.ioredtbl_config[irq as usize];
                     ioapic.ioredtbl_config[irq as usize] = (value & !IOAPIC_CONFIG_READONLY_MASK)
                         | (old_value & IOAPIC_CONFIG_READONLY_MASK);
 

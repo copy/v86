@@ -23,12 +23,12 @@ use crate::jit;
 use crate::page::Page;
 
 fn count_until_end_of_page(direction: i32, size: i32, addr: u32) -> u32 {
-    (if direction == 1 {
+    if direction == 1 {
         (0x1000 - (addr & 0xFFF)) / size as u32
     }
     else {
         (addr & 0xFFF) / size as u32 + 1
-    }) as u32
+    }
 }
 
 #[derive(Copy, Clone, PartialEq)]

@@ -168,19 +168,19 @@ fn read32_internal(apic: &mut Apic, addr: u32) -> u32 {
 
         0x100 | 0x110 | 0x120 | 0x130 | 0x140 | 0x150 | 0x160 | 0x170 => {
             let index = ((addr - 0x100) >> 4) as usize;
-            dbg_log!("Read isr {}: {:08x}", index, apic.isr[index] as u32);
+            dbg_log!("Read isr {}: {:08x}", index, { apic.isr[index] });
             apic.isr[index]
         },
 
         0x180 | 0x190 | 0x1A0 | 0x1B0 | 0x1C0 | 0x1D0 | 0x1E0 | 0x1F0 => {
             let index = ((addr - 0x180) >> 4) as usize;
-            dbg_log!("Read tmr {}: {:08x}", index, apic.tmr[index] as u32);
+            dbg_log!("Read tmr {}: {:08x}", index, { apic.tmr[index] });
             apic.tmr[index]
         },
 
         0x200 | 0x210 | 0x220 | 0x230 | 0x240 | 0x250 | 0x260 | 0x270 => {
             let index = ((addr - 0x200) >> 4) as usize;
-            dbg_log!("Read irr {}: {:08x}", index, apic.irr[index] as u32);
+            dbg_log!("Read irr {}: {:08x}", index, { apic.irr[index] });
             apic.irr[index]
         },
 

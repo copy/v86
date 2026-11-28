@@ -15,7 +15,7 @@ pub unsafe fn getcf() -> bool {
 
         // sub: last_op1 < last_result  (or last_op1 < last_op2) (or (result ^ ((result ^ b) & (b ^ a))))
         // add: last_result < last_op1  (or last_result < last_op2) (or a ^ ((a ^ b) & (b ^ result)))
-        return ((*last_result as i32 ^ sub_mask) as u32) < (*last_op1 ^ sub_mask) as u32;
+        return ((*last_result ^ sub_mask) as u32) < (*last_op1 ^ sub_mask) as u32;
     }
     else {
         return 0 != *flags & 1;
@@ -261,7 +261,7 @@ pub unsafe fn pusha16() {
     push16(read_reg16(CX)).unwrap();
     push16(read_reg16(DX)).unwrap();
     push16(read_reg16(BX)).unwrap();
-    push16(temp as i32).unwrap();
+    push16(temp).unwrap();
     push16(read_reg16(BP)).unwrap();
     push16(read_reg16(SI)).unwrap();
     push16(read_reg16(DI)).unwrap();

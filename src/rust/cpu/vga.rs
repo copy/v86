@@ -69,7 +69,7 @@ pub unsafe fn svga_fill_pixel_buffer(bpp: u32, svga_dest_offset: u32) {
             dbg_assert!(off >= 0);
             let src = memory::vga_mem8.offset(off) as *const u32;
             let dest_offset = off / 4 - svga_dest_offset as isize;
-            let dest = dest_buffer.as_mut_ptr().offset(dest_offset) as *mut u32;
+            let dest = dest_buffer.as_mut_ptr().offset(dest_offset);
             let end = if dest_offset < 0 {
                 0
             }
@@ -92,7 +92,7 @@ pub unsafe fn svga_fill_pixel_buffer(bpp: u32, svga_dest_offset: u32) {
             let off = off - off % 3;
             let src = memory::vga_mem8.offset(off);
             let dest_offset = off / 3 - svga_dest_offset as isize;
-            let dest = dest_buffer.as_mut_ptr().offset(dest_offset) as *mut u32;
+            let dest = dest_buffer.as_mut_ptr().offset(dest_offset);
             let end = if dest_offset < 0 {
                 0
             }
@@ -110,7 +110,7 @@ pub unsafe fn svga_fill_pixel_buffer(bpp: u32, svga_dest_offset: u32) {
             dbg_assert!(off >= 0 && off + 2048 < memory::vga_memory_size as isize);
             let src = memory::vga_mem8.offset(off) as *const u16;
             let dest_offset = off / 2 - svga_dest_offset as isize;
-            let dest = dest_buffer.as_mut_ptr().offset(dest_offset) as *mut u32;
+            let dest = dest_buffer.as_mut_ptr().offset(dest_offset);
             let end = if dest_offset < 0 {
                 0
             }
@@ -132,7 +132,7 @@ pub unsafe fn svga_fill_pixel_buffer(bpp: u32, svga_dest_offset: u32) {
             dbg_assert!(off >= 0 && off + 2048 < memory::vga_memory_size as isize);
             let src = memory::vga_mem8.offset(off) as *const u16;
             let dest_offset = off / 2 - svga_dest_offset as isize;
-            let dest = dest_buffer.as_mut_ptr().offset(dest_offset) as *mut u32;
+            let dest = dest_buffer.as_mut_ptr().offset(dest_offset);
             let end = if dest_offset < 0 {
                 0
             }

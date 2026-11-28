@@ -237,7 +237,8 @@ function gen_instruction_body_after_fixed_g(encoding, size)
     const imm_read_bindings = [];
     if(imm_read)
     {
-        imm_read_bindings.push(`let imm = ${imm_read} as u32;`);
+        const returns_u32 = imm_read === "ctx.cpu.read_imm32()" || imm_read === "ctx.cpu.read_moffs()";
+        imm_read_bindings.push(returns_u32 ? `let imm = ${imm_read};` : `let imm = ${imm_read} as u32;`);
     }
 
     const instruction_name = make_instruction_name(encoding, size);
