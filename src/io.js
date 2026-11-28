@@ -1,4 +1,4 @@
-import { LOG_IO, MMAP_BLOCK_BITS, MMAP_BLOCK_SIZE, MMAP_MAX } from "./const.js";
+import { LOG_IO } from "./const.js";
 import { h } from "./lib.js";
 import { dbg_assert, dbg_log } from "./log.js";
 
@@ -27,34 +27,6 @@ export function IO(cpu)
     {
         this.ports[i] = this.create_empty_entry();
     }
-
-    var memory_size = cpu.memory_size[0];
-
-    for(var i = 0; (i << MMAP_BLOCK_BITS) < memory_size; i++)
-    {
-        // avoid sparse arrays
-        cpu.memory_map_read8[i] = cpu.memory_map_write8[i] = undefined;
-        cpu.memory_map_read32[i] = cpu.memory_map_write32[i] = undefined;
-    }
-
-    this.mmap_register(memory_size, MMAP_MAX - memory_size,
-        function(addr) {
-            // read outside of the memory size
-            dbg_log("Read from unmapped memory space, addr=" + h(addr >>> 0, 8), LOG_IO);
-            return 0xFF;
-        },
-        function(addr, value) {
-            // write outside of the memory size
-            dbg_log("Write to unmapped memory space, addr=" + h(addr >>> 0, 8) + " value=" + h(value, 2), LOG_IO);
-        },
-        function(addr) {
-            dbg_log("Read from unmapped memory space, addr=" + h(addr >>> 0, 8), LOG_IO);
-            return -1;
-        },
-        function(addr, value) {
-            dbg_log("Write to unmapped memory space, addr=" + h(addr >>> 0, 8) + " value=" + h(value >>> 0, 8), LOG_IO);
-        }
-    );
 }
 
 IO.prototype.create_empty_entry = function()
@@ -251,60 +223,6 @@ IO.prototype.register_write_consecutive = function(port_addr, device, w8_1, w8_2
     {
         this.register_write(port_addr,     device, w8_1, w16_1);
         this.register_write(port_addr + 1, device, w8_2);
-    }
-};
-
-IO.prototype.mmap_read32_shim = function(addr)
-{
-    var aligned_addr = addr >>> MMAP_BLOCK_BITS;
-    var fn = this.cpu.memory_map_read8[aligned_addr];
-
-    return fn(addr) | fn(addr + 1) << 8 |
-            fn(addr + 2) << 16 | fn(addr + 3) << 24;
-};
-
-IO.prototype.mmap_write32_shim = function(addr, value)
-{
-    var aligned_addr = addr >>> MMAP_BLOCK_BITS;
-    var fn = this.cpu.memory_map_write8[aligned_addr];
-
-    fn(addr, value & 0xFF);
-    fn(addr + 1, value >> 8 & 0xFF);
-    fn(addr + 2, value >> 16 & 0xFF);
-    fn(addr + 3, value >>> 24);
-};
-
-/**
- * @param {number} addr
- * @param {number} size
- * @param {*} read_func8
- * @param {*} write_func8
- * @param {*=} read_func32
- * @param {*=} write_func32
- */
-IO.prototype.mmap_register = function(addr, size, read_func8, write_func8, read_func32, write_func32)
-{
-    dbg_log("mmap_register addr=" + h(addr >>> 0, 8) + " size=" + h(size, 8), LOG_IO);
-
-    dbg_assert((addr & MMAP_BLOCK_SIZE - 1) === 0);
-    dbg_assert(size && (size & MMAP_BLOCK_SIZE - 1) === 0);
-
-    if(!read_func32)
-        read_func32 = this.mmap_read32_shim.bind(this);
-
-    if(!write_func32)
-        write_func32 = this.mmap_write32_shim.bind(this);
-
-    var aligned_addr = addr >>> MMAP_BLOCK_BITS;
-
-    for(; size > 0; aligned_addr++)
-    {
-        this.cpu.memory_map_read8[aligned_addr] = read_func8;
-        this.cpu.memory_map_write8[aligned_addr] = write_func8;
-        this.cpu.memory_map_read32[aligned_addr] = read_func32;
-        this.cpu.memory_map_write32[aligned_addr] = write_func32;
-
-        size -= MMAP_BLOCK_SIZE;
     }
 };
 
