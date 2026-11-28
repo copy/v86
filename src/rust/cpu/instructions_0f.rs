@@ -2244,8 +2244,8 @@ pub unsafe fn instr_660F60(source: reg128, r: i32) {
     // XXX: Aligned access or #gp
     let destination: [u8; 8] = u64::to_le_bytes(read_xmm64s(r));
     let mut result = reg128 { i8: [0; 16] };
-    for i in 0..8 {
-        result.u8[2 * i + 0] = destination[i];
+    for (i, &d) in destination.iter().enumerate() {
+        result.u8[2 * i + 0] = d;
         result.u8[2 * i + 1] = source.u8[i];
     }
     write_xmm_reg128(r, result);
@@ -2277,8 +2277,8 @@ pub unsafe fn instr_660F61(source: reg128, r: i32) {
     // XXX: Aligned access or #gp
     let destination: [u16; 4] = std::mem::transmute(read_xmm64s(r));
     let mut result = reg128 { i8: [0; 16] };
-    for i in 0..4 {
-        result.u16[2 * i + 0] = destination[i];
+    for (i, &d) in destination.iter().enumerate() {
+        result.u16[2 * i + 0] = d;
         result.u16[2 * i + 1] = source.u16[i];
     }
     write_xmm_reg128(r, result);
@@ -4185,8 +4185,8 @@ pub unsafe fn instr_0FD7(r1: i32) -> i32 {
     // pmovmskb r, mm
     let x: [u8; 8] = u64::to_le_bytes(read_mmx64s(r1));
     let mut result = 0;
-    for i in 0..8 {
-        result |= x[i] as i32 >> 7 << i
+    for (i, &b) in x.iter().enumerate() {
+        result |= b as i32 >> 7 << i
     }
     transition_fpu_to_mmx();
     result
@@ -5016,7 +5016,7 @@ pub unsafe fn instr_0FF6(source: u64, r: i32) {
     let source: [u8; 8] = u64::to_le_bytes(source);
     let mut sum = 0;
     for i in 0..8 {
-        sum += (destination[i] as i32 - source[i] as i32).abs() as u64;
+        sum += (destination[i] as i32 - source[i] as i32).unsigned_abs() as u64;
     }
     write_mmx_reg64(r, sum);
     transition_fpu_to_mmx();
@@ -5033,8 +5033,8 @@ pub unsafe fn instr_660FF6(source: reg128, r: i32) {
     let mut sum0 = 0;
     let mut sum1 = 0;
     for i in 0..8 {
-        sum0 += (destination.u8[i + 0] as i32 - source.u8[i + 0] as i32).abs() as u32;
-        sum1 += (destination.u8[i + 8] as i32 - source.u8[i + 8] as i32).abs() as u32;
+        sum0 += (destination.u8[i + 0] as i32 - source.u8[i + 0] as i32).unsigned_abs();
+        sum1 += (destination.u8[i + 8] as i32 - source.u8[i + 8] as i32).unsigned_abs();
     }
     write_xmm128(r, sum0 as i32, 0, sum1 as i32, 0);
 }

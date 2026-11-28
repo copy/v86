@@ -77,8 +77,8 @@ pub unsafe fn svga_fill_pixel_buffer(bpp: u32, svga_dest_offset: u32) {
                 isize::min(1024, dest_buffer.len() as isize - dest_offset)
             };
 
-            dbg_assert!(src as u32 % 8 == 0);
-            dbg_assert!(dest as u32 % 8 == 0);
+            dbg_assert!((src as u32).is_multiple_of(8));
+            dbg_assert!((dest as u32).is_multiple_of(8));
             for i in 0..end {
                 dbg_assert!(off + i < memory::vga_memory_size as isize);
                 let dword = *src.offset(i);

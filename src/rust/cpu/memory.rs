@@ -44,8 +44,8 @@ pub unsafe fn zero_memory(addr: u32, size: u32) {
 
 #[no_mangle]
 pub unsafe fn is_memory_zeroed(addr: u32, length: u32) -> bool {
-    dbg_assert!(addr % 8 == 0);
-    dbg_assert!(length % 8 == 0);
+    dbg_assert!(addr.is_multiple_of(8));
+    dbg_assert!(length.is_multiple_of(8));
     for i in (addr..addr + length).step_by(8) {
         if *(mem8.offset(i as isize) as *const i64) != 0 {
             return false;

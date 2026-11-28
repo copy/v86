@@ -1059,7 +1059,7 @@ pub unsafe fn bsf16(old: i32, bit_base: i32) -> i32 {
     }
     else {
         *flags &= !FLAG_ZERO;
-        *last_result = int_log2(-bit_base & bit_base);
+        *last_result = int_log2(bit_base.isolate_lowest_one());
         return *last_result;
     };
 }
@@ -1075,7 +1075,7 @@ pub unsafe fn bsf32(old: i32, bit_base: i32) -> i32 {
     }
     else {
         *flags &= !FLAG_ZERO;
-        *last_result = int_log2(-bit_base & bit_base);
+        *last_result = int_log2(bit_base.isolate_lowest_one());
         return *last_result;
     };
 }
