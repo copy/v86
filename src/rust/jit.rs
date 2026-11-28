@@ -560,11 +560,11 @@ fn jit_find_basic_blocks(
         };
         loop {
             let addr_before_instruction = current_address;
-            let mut cpu = &mut CpuContext {
+            let cpu = &mut CpuContext {
                 eip: current_address,
                 ..cpu
             };
-            let analysis = analysis::analyze_step(&mut cpu);
+            let analysis = analysis::analyze_step(cpu);
             let has_next_instruction = !analysis.no_next_instruction;
             current_address = cpu.eip;
 
@@ -678,7 +678,7 @@ fn jit_find_basic_blocks(
                     if analysis.inhibits_interrupts {
                         dbg_assert!(has_next_instruction);
                         if !is_near_end_of_page(current_address) {
-                            let next_analysis = analysis::analyze_step(&mut cpu);
+                            let next_analysis = analysis::analyze_step(cpu);
                             dbg_assert!(Page::page_of(cpu.eip) == Page::page_of(current_address));
                             if !next_analysis.no_next_instruction {
                                 let next_virt_addr = to_visit & !0xFFF | cpu.eip as i32 & 0xFFF;
@@ -1962,8 +1962,8 @@ fn jit_generate_module(
     ctx.builder.finish();
 
     let entries = Vec::from_iter(entry_blocks.iter().map(|addr| {
-        let block = basic_blocks.get(&addr).unwrap();
-        let index = *index_for_addr.get(&addr).unwrap();
+        let block = basic_blocks.get(addr).unwrap();
+        let index = *index_for_addr.get(addr).unwrap();
 
         profiler::stat_increment(stat::COMPILE_ENTRY_POINT);
 
