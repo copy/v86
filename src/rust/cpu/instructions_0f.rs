@@ -908,9 +908,10 @@ pub unsafe fn instr_0F2A(source: u64, r: i32) {
     // cvtpi2ps xmm, mm/m64
     // Note: Casts here can fail
     // XXX: Should round according to round control
-    let source: [i32; 2] = std::mem::transmute(source);
-    let result = [source[0] as f32, source[1] as f32];
-    write_xmm64(r, std::mem::transmute(result));
+    let source = u64_to_i32x2(source);
+    let destination = &mut *reg_xmm.offset(r as isize);
+    destination.f32[0] = source[0] as f32;
+    destination.f32[1] = source[1] as f32;
     transition_fpu_to_mmx();
 }
 pub unsafe fn instr_0F2A_reg(r1: i32, r2: i32) { instr_0F2A(read_mmx64s(r1), r2); }
@@ -921,7 +922,7 @@ pub unsafe fn instr_0F2A_mem(addr: i32, r: i32) {
 pub unsafe fn instr_660F2A(source: u64, r: i32) {
     // cvtpi2pd xmm, xmm/m64
     // These casts can't fail
-    let source: [i32; 2] = std::mem::transmute(source);
+    let source = u64_to_i32x2(source);
     let result = reg128 {
         f64: [source[0] as f64, source[1] as f64],
     };
@@ -1030,12 +1031,12 @@ pub unsafe fn instr_F30F2C_reg(r1: i32, r2: i32) { instr_F30F2C(read_xmm_f32(r1)
 
 pub unsafe fn instr_0F2D(source: u64, r: i32) {
     // cvtps2pi mm, xmm/m64
-    let source: [f32; 2] = std::mem::transmute(source);
+    let source = u64_to_f32x2(source);
     let result = [
         sse_convert_f32_to_i32(source[0]),
         sse_convert_f32_to_i32(source[1]),
     ];
-    write_mmx_reg64(r, std::mem::transmute(result));
+    write_mmx_reg64(r, i32x2_to_u64(result));
     transition_fpu_to_mmx();
 }
 #[no_mangle]
@@ -1051,7 +1052,7 @@ pub unsafe fn instr_660F2D(source: reg128, r: i32) {
         sse_convert_f64_to_i32(source.f64[0]),
         sse_convert_f64_to_i32(source.f64[1]),
     ];
-    write_mmx_reg64(r, std::mem::transmute(result));
+    write_mmx_reg64(r, i32x2_to_u64(result));
     transition_fpu_to_mmx();
 }
 #[no_mangle]
@@ -1896,7 +1897,7 @@ pub unsafe fn instr_F30F59_mem(addr: i32, r: i32) {
 #[no_mangle]
 pub unsafe fn instr_0F5A(source: u64, r: i32) {
     // cvtps2pd xmm1, xmm2/m64
-    let source: [f32; 2] = std::mem::transmute(source);
+    let source = u64_to_f32x2(source);
     let result = reg128 {
         f64: [source[0] as f64, source[1] as f64],
     };
@@ -2244,8 +2245,8 @@ pub unsafe fn instr_660F60(source: reg128, r: i32) {
     // XXX: Aligned access or #gp
     let destination: [u8; 8] = u64::to_le_bytes(read_xmm64s(r));
     let mut result = reg128 { i8: [0; 16] };
-    for (i, &d) in destination.iter().enumerate() {
-        result.u8[2 * i + 0] = d;
+    for i in 0..8 {
+        result.u8[2 * i + 0] = destination[i];
         result.u8[2 * i + 1] = source.u8[i];
     }
     write_xmm_reg128(r, result);
@@ -2257,14 +2258,14 @@ pub unsafe fn instr_660F60_mem(addr: i32, r: i32) {
 #[no_mangle]
 pub unsafe fn instr_0F61(source: i32, r: i32) {
     // punpcklwd mm, mm/m32
-    let destination: [u16; 4] = std::mem::transmute(read_mmx64s(r));
-    let source: [u16; 2] = std::mem::transmute(source);
+    let destination = u64_to_u16x4(read_mmx64s(r));
+    let source = [source as u16, (source >> 16) as u16];
     let mut result = [0; 4];
     for i in 0..2 {
         result[2 * i + 0] = destination[i];
         result[2 * i + 1] = source[i];
     }
-    write_mmx_reg64(r, std::mem::transmute(result));
+    write_mmx_reg64(r, u16x4_to_u64(result));
     transition_fpu_to_mmx();
 }
 pub unsafe fn instr_0F61_reg(r1: i32, r2: i32) { instr_0F61(read_mmx32s(r1), r2); }
@@ -2275,10 +2276,10 @@ pub unsafe fn instr_0F61_mem(addr: i32, r: i32) {
 pub unsafe fn instr_660F61(source: reg128, r: i32) {
     // punpcklwd xmm, xmm/m128
     // XXX: Aligned access or #gp
-    let destination: [u16; 4] = std::mem::transmute(read_xmm64s(r));
+    let destination = u64_to_u16x4(read_xmm64s(r));
     let mut result = reg128 { i8: [0; 16] };
-    for (i, &d) in destination.iter().enumerate() {
-        result.u16[2 * i + 0] = d;
+    for i in 0..4 {
+        result.u16[2 * i + 0] = destination[i];
         result.u16[2 * i + 1] = source.u16[i];
     }
     write_xmm_reg128(r, result);
@@ -2320,8 +2321,8 @@ pub unsafe fn instr_660F62_mem(addr: i32, r: i32) {
 #[no_mangle]
 pub unsafe fn instr_0F63(source: u64, r: i32) {
     // packsswb mm, mm/m64
-    let destination: [u16; 4] = std::mem::transmute(read_mmx64s(r));
-    let source: [u16; 4] = std::mem::transmute(source);
+    let destination = u64_to_u16x4(read_mmx64s(r));
+    let source = u64_to_u16x4(source);
     let mut result: [u8; 8] = [0; 8];
     for i in 0..4 {
         result[i + 0] = saturate_sw_to_sb(destination[i] as i32);
@@ -2353,8 +2354,8 @@ pub unsafe fn instr_660F63_mem(addr: i32, r: i32) {
 #[no_mangle]
 pub unsafe fn instr_0F64(source: u64, r: i32) {
     // pcmpgtb mm, mm/m64
-    let destination: [i8; 8] = std::mem::transmute(read_mmx64s(r));
-    let source: [i8; 8] = std::mem::transmute(source);
+    let destination = u64_to_i8x8(read_mmx64s(r));
+    let source = u64_to_i8x8(source);
     let mut result: [u8; 8] = [0; 8];
     for i in 0..8 {
         result[i] = if destination[i] > source[i] { 255 } else { 0 };
@@ -2384,13 +2385,13 @@ pub unsafe fn instr_660F64_mem(addr: i32, r: i32) {
 #[no_mangle]
 pub unsafe fn instr_0F65(source: u64, r: i32) {
     // pcmpgtw mm, mm/m64
-    let destination: [i16; 4] = std::mem::transmute(read_mmx64s(r));
-    let source: [i16; 4] = std::mem::transmute(source);
+    let destination = u64_to_i16x4(read_mmx64s(r));
+    let source = u64_to_i16x4(source);
     let mut result: [u16; 4] = [0; 4];
     for i in 0..4 {
         result[i] = if destination[i] > source[i] { 0xFFFF } else { 0 }
     }
-    write_mmx_reg64(r, std::mem::transmute(result));
+    write_mmx_reg64(r, u16x4_to_u64(result));
     transition_fpu_to_mmx();
 }
 pub unsafe fn instr_0F65_reg(r1: i32, r2: i32) { instr_0F65(read_mmx64s(r1), r2); }
@@ -2415,13 +2416,13 @@ pub unsafe fn instr_660F65_mem(addr: i32, r: i32) {
 #[no_mangle]
 pub unsafe fn instr_0F66(source: u64, r: i32) {
     // pcmpgtd mm, mm/m64
-    let destination: [i32; 2] = std::mem::transmute(read_mmx64s(r));
-    let source: [i32; 2] = std::mem::transmute(source);
+    let destination = u64_to_i32x2(read_mmx64s(r));
+    let source = u64_to_i32x2(source);
     let mut result = [0; 2];
     for i in 0..2 {
         result[i] = if destination[i] > source[i] { -1 } else { 0 }
     }
-    write_mmx_reg64(r, std::mem::transmute(result));
+    write_mmx_reg64(r, i32x2_to_u64(result));
     transition_fpu_to_mmx();
 }
 pub unsafe fn instr_0F66_reg(r1: i32, r2: i32) { instr_0F66(read_mmx64s(r1), r2); }
@@ -2448,8 +2449,8 @@ pub unsafe fn instr_660F66_mem(addr: i32, r: i32) {
 #[no_mangle]
 pub unsafe fn instr_0F67(source: u64, r: i32) {
     // packuswb mm, mm/m64
-    let destination: [u16; 4] = std::mem::transmute(read_mmx64s(r));
-    let source: [u16; 4] = std::mem::transmute(source);
+    let destination = u64_to_u16x4(read_mmx64s(r));
+    let source = u64_to_u16x4(source);
     let mut result = [0; 8];
     for i in 0..4 {
         result[i + 0] = saturate_sw_to_ub(destination[i]);
@@ -2514,10 +2515,10 @@ pub unsafe fn instr_660F68_mem(addr: i32, r: i32) {
 #[no_mangle]
 pub unsafe fn instr_0F69(source: u64, r: i32) {
     // punpckhwd mm, mm/m64
-    let destination: [u16; 4] = std::mem::transmute(read_mmx64s(r));
-    let source: [u16; 4] = std::mem::transmute(source);
+    let destination = u64_to_u16x4(read_mmx64s(r));
+    let source = u64_to_u16x4(source);
     let result = [destination[2], source[2], destination[3], source[3]];
-    write_mmx_reg64(r, std::mem::transmute(result));
+    write_mmx_reg64(r, u16x4_to_u64(result));
     transition_fpu_to_mmx();
 }
 pub unsafe fn instr_0F69_reg(r1: i32, r2: i32) { instr_0F69(read_mmx64s(r1), r2); }
@@ -2571,14 +2572,14 @@ pub unsafe fn instr_660F6A_mem(addr: i32, r: i32) {
 #[no_mangle]
 pub unsafe fn instr_0F6B(source: u64, r: i32) {
     // packssdw mm, mm/m64
-    let destination: [u32; 2] = std::mem::transmute(read_mmx64s(r));
-    let source: [u32; 2] = std::mem::transmute(source);
+    let destination = u64_to_u32x2(read_mmx64s(r));
+    let source = u64_to_u32x2(source);
     let mut result = [0; 4];
     for i in 0..2 {
         result[i + 0] = saturate_sd_to_sw(destination[i]);
         result[i + 2] = saturate_sd_to_sw(source[i]);
     }
-    write_mmx_reg64(r, std::mem::transmute(result));
+    write_mmx_reg64(r, u16x4_to_u64(result));
     transition_fpu_to_mmx();
 }
 pub unsafe fn instr_0F6B_reg(r1: i32, r2: i32) { instr_0F6B(read_mmx64s(r1), r2); }
@@ -2693,12 +2694,12 @@ pub unsafe fn instr_F30F6F_mem(addr: i32, r: i32) {
 #[no_mangle]
 pub unsafe fn instr_0F70(source: u64, r: i32, imm8: i32) {
     // pshufw mm1, mm2/m64, imm8
-    let source: [u16; 4] = std::mem::transmute(source);
+    let source = u64_to_u16x4(source);
     let mut result = [0; 4];
     for i in 0..4 {
         result[i] = source[(imm8 >> (2 * i) & 3) as usize]
     }
-    write_mmx_reg64(r, std::mem::transmute(result));
+    write_mmx_reg64(r, u16x4_to_u64(result));
     transition_fpu_to_mmx();
 }
 pub unsafe fn instr_0F70_reg(r1: i32, r2: i32, imm: i32) { instr_0F70(read_mmx64s(r1), r2, imm); }
@@ -2934,13 +2935,13 @@ pub unsafe fn instr_660F74_mem(addr: i32, r: i32) {
 #[no_mangle]
 pub unsafe fn instr_0F75(source: u64, r: i32) {
     // pcmpeqw mm, mm/m64
-    let destination: [i16; 4] = std::mem::transmute(read_mmx64s(r));
-    let source: [i16; 4] = std::mem::transmute(source);
+    let destination = u64_to_i16x4(read_mmx64s(r));
+    let source = u64_to_i16x4(source);
     let mut result: [u16; 4] = [0; 4];
     for i in 0..4 {
         result[i] = if destination[i] == source[i] { 0xFFFF } else { 0 };
     }
-    write_mmx_reg64(r, std::mem::transmute(result));
+    write_mmx_reg64(r, u16x4_to_u64(result));
     transition_fpu_to_mmx();
 }
 pub unsafe fn instr_0F75_reg(r1: i32, r2: i32) { instr_0F75(read_mmx64s(r1), r2); }
@@ -2966,13 +2967,13 @@ pub unsafe fn instr_660F75_mem(addr: i32, r: i32) {
 #[no_mangle]
 pub unsafe fn instr_0F76(source: u64, r: i32) {
     // pcmpeqd mm, mm/m64
-    let destination: [i32; 2] = std::mem::transmute(read_mmx64s(r));
-    let source: [i32; 2] = std::mem::transmute(source);
+    let destination = u64_to_i32x2(read_mmx64s(r));
+    let source = u64_to_i32x2(source);
     let mut result = [0; 2];
     for i in 0..2 {
         result[i] = if destination[i] == source[i] { -1 } else { 0 }
     }
-    write_mmx_reg64(r, std::mem::transmute(result));
+    write_mmx_reg64(r, i32x2_to_u64(result));
     transition_fpu_to_mmx();
 }
 pub unsafe fn instr_0F76_reg(r1: i32, r2: i32) { instr_0F76(read_mmx64s(r1), r2); }
@@ -3892,9 +3893,9 @@ pub unsafe fn instr_0FC3_mem(addr: i32, r: i32) {
 #[no_mangle]
 pub unsafe fn instr_0FC4(source: i32, r: i32, imm8: i32) {
     // pinsrw mm, r32/m16, imm8
-    let mut destination: [u16; 4] = std::mem::transmute(read_mmx64s(r));
+    let mut destination = u64_to_u16x4(read_mmx64s(r));
     destination[(imm8 & 3) as usize] = source as u16;
-    write_mmx_reg64(r, std::mem::transmute(destination));
+    write_mmx_reg64(r, u16x4_to_u64(destination));
     transition_fpu_to_mmx();
 }
 pub unsafe fn instr_0FC4_reg(r1: i32, r2: i32, imm: i32) { instr_0FC4(read_reg32(r1), r2, imm); }
@@ -3918,7 +3919,7 @@ pub unsafe fn instr_0FC5_mem(_addr: i32, _r: i32, _imm8: i32) { trigger_ud(); }
 #[no_mangle]
 pub unsafe fn instr_0FC5_reg(r1: i32, r2: i32, imm8: i32) {
     // pextrw r32, mm, imm8
-    let data: [u16; 4] = std::mem::transmute(read_mmx64s(r1));
+    let data = u64_to_u16x4(read_mmx64s(r1));
     write_reg32(r2, data[(imm8 & 3) as usize] as i32);
     transition_fpu_to_mmx();
 }
@@ -4119,13 +4120,13 @@ pub unsafe fn instr_660FD4_mem(addr: i32, r: i32) {
 #[no_mangle]
 pub unsafe fn instr_0FD5(source: u64, r: i32) {
     // pmullw mm, mm/m64
-    let destination: [i16; 4] = std::mem::transmute(read_mmx64s(r));
-    let source: [i16; 4] = std::mem::transmute(source);
+    let destination = u64_to_i16x4(read_mmx64s(r));
+    let source = u64_to_i16x4(source);
     let mut result = [0; 4];
     for i in 0..4 {
         result[i] = destination[i] * source[i];
     }
-    write_mmx_reg64(r, std::mem::transmute(result));
+    write_mmx_reg64(r, i16x4_to_u64(result));
     transition_fpu_to_mmx();
 }
 pub unsafe fn instr_0FD5_reg(r1: i32, r2: i32) { instr_0FD5(read_mmx64s(r1), r2); }
@@ -4237,13 +4238,13 @@ pub unsafe fn instr_660FD8_mem(addr: i32, r: i32) {
 #[no_mangle]
 pub unsafe fn instr_0FD9(source: u64, r: i32) {
     // psubusw mm, mm/m64
-    let destination: [u16; 4] = std::mem::transmute(read_mmx64s(r));
-    let source: [u16; 4] = std::mem::transmute(source);
+    let destination = u64_to_u16x4(read_mmx64s(r));
+    let source = u64_to_u16x4(source);
     let mut result = [0; 4];
     for i in 0..4 {
         result[i] = saturate_uw(destination[i] as u32 - source[i] as u32)
     }
-    write_mmx_reg64(r, std::mem::transmute(result));
+    write_mmx_reg64(r, u16x4_to_u64(result));
     transition_fpu_to_mmx();
 }
 pub unsafe fn instr_0FD9_reg(r1: i32, r2: i32) { instr_0FD9(read_mmx64s(r1), r2); }
@@ -4350,13 +4351,13 @@ pub unsafe fn instr_660FDC_mem(addr: i32, r: i32) {
 #[no_mangle]
 pub unsafe fn instr_0FDD(source: u64, r: i32) {
     // paddusw mm, mm/m64
-    let destination: [u16; 4] = std::mem::transmute(read_mmx64s(r));
-    let source: [u16; 4] = std::mem::transmute(source);
+    let destination = u64_to_u16x4(read_mmx64s(r));
+    let source = u64_to_u16x4(source);
     let mut result = [0; 4];
     for i in 0..4 {
         result[i] = saturate_uw(destination[i] as u32 + source[i] as u32)
     }
-    write_mmx_reg64(r, std::mem::transmute(result));
+    write_mmx_reg64(r, u16x4_to_u64(result));
     transition_fpu_to_mmx();
 }
 pub unsafe fn instr_0FDD_reg(r1: i32, r2: i32) { instr_0FDD(read_mmx64s(r1), r2); }
@@ -4502,13 +4503,13 @@ pub unsafe fn instr_660FE2_mem(addr: i32, r: i32) {
 #[no_mangle]
 pub unsafe fn instr_0FE3(source: u64, r: i32) {
     // pavgw mm, mm/m64
-    let destination: [u16; 4] = std::mem::transmute(read_mmx64s(r));
-    let source: [u16; 4] = std::mem::transmute(source);
+    let destination = u64_to_u16x4(read_mmx64s(r));
+    let source = u64_to_u16x4(source);
     let mut result = [0; 4];
     for i in 0..4 {
         result[i] = (destination[i] as i32 + source[i] as i32 + 1 >> 1) as u16
     }
-    write_mmx_reg64(r, std::mem::transmute(result));
+    write_mmx_reg64(r, u16x4_to_u64(result));
     transition_fpu_to_mmx();
 }
 pub unsafe fn instr_0FE3_reg(r1: i32, r2: i32) { instr_0FE3(read_mmx64s(r1), r2); }
@@ -4532,13 +4533,13 @@ pub unsafe fn instr_660FE3_mem(addr: i32, r: i32) {
 #[no_mangle]
 pub unsafe fn instr_0FE4(source: u64, r: i32) {
     // pmulhuw mm, mm/m64
-    let destination: [u16; 4] = std::mem::transmute(read_mmx64s(r));
-    let source: [u16; 4] = std::mem::transmute(source);
+    let destination = u64_to_u16x4(read_mmx64s(r));
+    let source = u64_to_u16x4(source);
     let mut result = [0; 4];
     for i in 0..4 {
         result[i] = ((destination[i] as i32 * source[i] as i32) >> 16) as u16
     }
-    write_mmx_reg64(r, std::mem::transmute(result));
+    write_mmx_reg64(r, u16x4_to_u64(result));
     transition_fpu_to_mmx();
 }
 pub unsafe fn instr_0FE4_reg(r1: i32, r2: i32) { instr_0FE4(read_mmx64s(r1), r2); }
@@ -4563,13 +4564,13 @@ pub unsafe fn instr_660FE4_mem(addr: i32, r: i32) {
 #[no_mangle]
 pub unsafe fn instr_0FE5(source: u64, r: i32) {
     // pmulhw mm, mm/m64
-    let destination: [i16; 4] = std::mem::transmute(read_mmx64s(r));
-    let source: [i16; 4] = std::mem::transmute(source);
+    let destination = u64_to_i16x4(read_mmx64s(r));
+    let source = u64_to_i16x4(source);
     let mut result = [0; 4];
     for i in 0..4 {
         result[i] = ((destination[i] as i32 * source[i] as i32) >> 16) as i16
     }
-    write_mmx_reg64(r, std::mem::transmute(result));
+    write_mmx_reg64(r, i16x4_to_u64(result));
     transition_fpu_to_mmx();
 }
 pub unsafe fn instr_0FE5_reg(r1: i32, r2: i32) { instr_0FE5(read_mmx64s(r1), r2); }
@@ -4666,13 +4667,13 @@ pub unsafe fn instr_660FE7_mem(addr: i32, r: i32) {
 #[no_mangle]
 pub unsafe fn instr_0FE8(source: u64, r: i32) {
     // psubsb mm, mm/m64
-    let destination: [i8; 8] = std::mem::transmute(read_mmx64s(r));
-    let source: [i8; 8] = std::mem::transmute(source);
+    let destination = u64_to_i8x8(read_mmx64s(r));
+    let source = u64_to_i8x8(source);
     let mut result = [0; 8];
     for i in 0..8 {
         result[i] = saturate_sd_to_sb(destination[i] as u32 - source[i] as u32);
     }
-    write_mmx_reg64(r, std::mem::transmute(result));
+    write_mmx_reg64(r, i8x8_to_u64(result));
     transition_fpu_to_mmx();
 }
 pub unsafe fn instr_0FE8_reg(r1: i32, r2: i32) { instr_0FE8(read_mmx64s(r1), r2); }
@@ -4697,13 +4698,13 @@ pub unsafe fn instr_660FE8_mem(addr: i32, r: i32) {
 #[no_mangle]
 pub unsafe fn instr_0FE9(source: u64, r: i32) {
     // psubsw mm, mm/m64
-    let destination: [i16; 4] = std::mem::transmute(read_mmx64s(r));
-    let source: [i16; 4] = std::mem::transmute(source);
+    let destination = u64_to_i16x4(read_mmx64s(r));
+    let source = u64_to_i16x4(source);
     let mut result = [0; 4];
     for i in 0..4 {
         result[i] = saturate_sd_to_sw(destination[i] as u32 - source[i] as u32)
     }
-    write_mmx_reg64(r, std::mem::transmute(result));
+    write_mmx_reg64(r, u16x4_to_u64(result));
     transition_fpu_to_mmx();
 }
 pub unsafe fn instr_0FE9_reg(r1: i32, r2: i32) { instr_0FE9(read_mmx64s(r1), r2); }
@@ -4728,13 +4729,13 @@ pub unsafe fn instr_660FE9_mem(addr: i32, r: i32) {
 #[no_mangle]
 pub unsafe fn instr_0FEA(source: u64, r: i32) {
     // pminsw mm, mm/m64
-    let destination: [i16; 4] = std::mem::transmute(read_mmx64s(r));
-    let source: [i16; 4] = std::mem::transmute(source);
+    let destination = u64_to_i16x4(read_mmx64s(r));
+    let source = u64_to_i16x4(source);
     let mut result = [0; 4];
     for i in 0..4 {
         result[i] = i16::min(destination[i], source[i])
     }
-    write_mmx_reg64(r, std::mem::transmute(result));
+    write_mmx_reg64(r, i16x4_to_u64(result));
     transition_fpu_to_mmx();
 }
 pub unsafe fn instr_0FEA_reg(r1: i32, r2: i32) { instr_0FEA(read_mmx64s(r1), r2); }
@@ -4780,13 +4781,13 @@ pub unsafe fn instr_660FEB_mem(addr: i32, r: i32) {
 #[no_mangle]
 pub unsafe fn instr_0FEC(source: u64, r: i32) {
     // paddsb mm, mm/m64
-    let destination: [i8; 8] = std::mem::transmute(read_mmx64s(r));
-    let source: [i8; 8] = std::mem::transmute(source);
+    let destination = u64_to_i8x8(read_mmx64s(r));
+    let source = u64_to_i8x8(source);
     let mut result = [0; 8];
     for i in 0..8 {
         result[i] = saturate_sd_to_sb(destination[i] as u32 + source[i] as u32);
     }
-    write_mmx_reg64(r, std::mem::transmute(result));
+    write_mmx_reg64(r, i8x8_to_u64(result));
     transition_fpu_to_mmx();
 }
 pub unsafe fn instr_0FEC_reg(r1: i32, r2: i32) { instr_0FEC(read_mmx64s(r1), r2); }
@@ -4811,13 +4812,13 @@ pub unsafe fn instr_660FEC_mem(addr: i32, r: i32) {
 #[no_mangle]
 pub unsafe fn instr_0FED(source: u64, r: i32) {
     // paddsw mm, mm/m64
-    let destination: [i16; 4] = std::mem::transmute(read_mmx64s(r));
-    let source: [i16; 4] = std::mem::transmute(source);
+    let destination = u64_to_i16x4(read_mmx64s(r));
+    let source = u64_to_i16x4(source);
     let mut result = [0; 4];
     for i in 0..4 {
         result[i] = saturate_sd_to_sw(destination[i] as u32 + source[i] as u32)
     }
-    write_mmx_reg64(r, std::mem::transmute(result));
+    write_mmx_reg64(r, u16x4_to_u64(result));
     transition_fpu_to_mmx();
 }
 pub unsafe fn instr_0FED_reg(r1: i32, r2: i32) { instr_0FED(read_mmx64s(r1), r2); }
@@ -4842,13 +4843,13 @@ pub unsafe fn instr_660FED_mem(addr: i32, r: i32) {
 #[no_mangle]
 pub unsafe fn instr_0FEE(source: u64, r: i32) {
     // pmaxsw mm, mm/m64
-    let destination: [i16; 4] = std::mem::transmute(read_mmx64s(r));
-    let source: [i16; 4] = std::mem::transmute(source);
+    let destination = u64_to_i16x4(read_mmx64s(r));
+    let source = u64_to_i16x4(source);
     let mut result = [0; 4];
     for i in 0..4 {
         result[i] = i16::max(destination[i], source[i])
     }
-    write_mmx_reg64(r, std::mem::transmute(result));
+    write_mmx_reg64(r, i16x4_to_u64(result));
     transition_fpu_to_mmx();
 }
 pub unsafe fn instr_0FEE_reg(r1: i32, r2: i32) { instr_0FEE(read_mmx64s(r1), r2); }
@@ -4978,8 +4979,8 @@ pub unsafe fn instr_660FF4_mem(addr: i32, r: i32) {
 #[no_mangle]
 pub unsafe fn instr_0FF5(source: u64, r: i32) {
     // pmaddwd mm, mm/m64
-    let destination: [i16; 4] = std::mem::transmute(read_mmx64s(r));
-    let source: [i16; 4] = std::mem::transmute(source);
+    let destination = u64_to_i16x4(read_mmx64s(r));
+    let source = u64_to_i16x4(source);
     let mul0 = destination[0] as i32 * source[0] as i32;
     let mul1 = destination[1] as i32 * source[1] as i32;
     let mul2 = destination[2] as i32 * source[2] as i32;
@@ -5115,13 +5116,13 @@ pub unsafe fn instr_660FF8_mem(addr: i32, r: i32) {
 #[no_mangle]
 pub unsafe fn instr_0FF9(source: u64, r: i32) {
     // psubw mm, mm/m64
-    let destination: [i16; 4] = std::mem::transmute(read_mmx64s(r));
-    let source: [i16; 4] = std::mem::transmute(source);
+    let destination = u64_to_i16x4(read_mmx64s(r));
+    let source = u64_to_i16x4(source);
     let mut result = [0; 4];
     for i in 0..4 {
         result[i] = destination[i] - source[i]
     }
-    write_mmx_reg64(r, std::mem::transmute(result));
+    write_mmx_reg64(r, i16x4_to_u64(result));
     transition_fpu_to_mmx();
 }
 pub unsafe fn instr_0FF9_reg(r1: i32, r2: i32) { instr_0FF9(read_mmx64s(r1), r2); }
@@ -5146,13 +5147,13 @@ pub unsafe fn instr_660FF9_mem(addr: i32, r: i32) {
 #[no_mangle]
 pub unsafe fn instr_0FFA(source: u64, r: i32) {
     // psubd mm, mm/m64
-    let destination: [i32; 2] = std::mem::transmute(read_mmx64s(r));
-    let source: [i32; 2] = std::mem::transmute(source);
+    let destination = u64_to_i32x2(read_mmx64s(r));
+    let source = u64_to_i32x2(source);
     let mut result = [0; 2];
     for i in 0..2 {
         result[i] = destination[i] - source[i]
     }
-    write_mmx_reg64(r, std::mem::transmute(result));
+    write_mmx_reg64(r, i32x2_to_u64(result));
     transition_fpu_to_mmx();
 }
 pub unsafe fn instr_0FFA_reg(r1: i32, r2: i32) { instr_0FFA(read_mmx64s(r1), r2); }
@@ -5233,13 +5234,13 @@ pub unsafe fn instr_660FFC_mem(addr: i32, r: i32) {
 #[no_mangle]
 pub unsafe fn instr_0FFD(source: u64, r: i32) {
     // paddw mm, mm/m64
-    let destination: [u16; 4] = std::mem::transmute(read_mmx64s(r));
-    let source: [u16; 4] = std::mem::transmute(source);
+    let destination = u64_to_u16x4(read_mmx64s(r));
+    let source = u64_to_u16x4(source);
     let mut result = [0; 4];
     for i in 0..4 {
         result[i] = destination[i] + source[i]
     }
-    write_mmx_reg64(r, std::mem::transmute(result));
+    write_mmx_reg64(r, u16x4_to_u64(result));
     transition_fpu_to_mmx();
 }
 pub unsafe fn instr_0FFD_reg(r1: i32, r2: i32) { instr_0FFD(read_mmx64s(r1), r2); }
@@ -5264,13 +5265,13 @@ pub unsafe fn instr_660FFD_mem(addr: i32, r: i32) {
 #[no_mangle]
 pub unsafe fn instr_0FFE(source: u64, r: i32) {
     // paddd mm, mm/m64
-    let destination: [i32; 2] = std::mem::transmute(read_mmx64s(r));
-    let source: [i32; 2] = std::mem::transmute(source);
+    let destination = u64_to_i32x2(read_mmx64s(r));
+    let source = u64_to_i32x2(source);
     let mut result = [0; 2];
     for i in 0..2 {
         result[i] = destination[i] + source[i]
     }
-    write_mmx_reg64(r, std::mem::transmute(result));
+    write_mmx_reg64(r, i32x2_to_u64(result));
     transition_fpu_to_mmx();
 }
 pub unsafe fn instr_0FFE_reg(r1: i32, r2: i32) { instr_0FFE(read_mmx64s(r1), r2); }

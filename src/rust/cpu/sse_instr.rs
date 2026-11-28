@@ -1,6 +1,64 @@
 use crate::cpu::cpu::*;
 use crate::cpu::global_pointers::mxcsr;
 
+pub fn u64_to_i8x8(x: u64) -> [i8; 8] {
+    [
+        x as i8,
+        (x >> 8) as i8,
+        (x >> 16) as i8,
+        (x >> 24) as i8,
+        (x >> 32) as i8,
+        (x >> 40) as i8,
+        (x >> 48) as i8,
+        (x >> 56) as i8,
+    ]
+}
+pub fn i8x8_to_u64(x: [i8; 8]) -> u64 {
+    x[0] as u8 as u64
+        | (x[1] as u8 as u64) << 8
+        | (x[2] as u8 as u64) << 16
+        | (x[3] as u8 as u64) << 24
+        | (x[4] as u8 as u64) << 32
+        | (x[5] as u8 as u64) << 40
+        | (x[6] as u8 as u64) << 48
+        | (x[7] as u8 as u64) << 56
+}
+
+pub fn u64_to_u16x4(x: u64) -> [u16; 4] {
+    [
+        x as u16,
+        (x >> 16) as u16,
+        (x >> 32) as u16,
+        (x >> 48) as u16,
+    ]
+}
+pub fn u16x4_to_u64(x: [u16; 4]) -> u64 {
+    x[0] as u64 | (x[1] as u64) << 16 | (x[2] as u64) << 32 | (x[3] as u64) << 48
+}
+pub fn u64_to_i16x4(x: u64) -> [i16; 4] {
+    [
+        x as i16,
+        (x >> 16) as i16,
+        (x >> 32) as i16,
+        (x >> 48) as i16,
+    ]
+}
+pub fn i16x4_to_u64(x: [i16; 4]) -> u64 {
+    x[0] as u16 as u64
+        | (x[1] as u16 as u64) << 16
+        | (x[2] as u16 as u64) << 32
+        | (x[3] as u16 as u64) << 48
+}
+
+pub fn u64_to_u32x2(x: u64) -> [u32; 2] { [x as u32, (x >> 32) as u32] }
+pub fn u32x2_to_u64(x: [u32; 2]) -> u64 { x[0] as u64 | (x[1] as u64) << 32 }
+pub fn u64_to_i32x2(x: u64) -> [i32; 2] { [x as i32, (x >> 32) as i32] }
+pub fn i32x2_to_u64(x: [i32; 2]) -> u64 { x[0] as u32 as u64 | (x[1] as u32 as u64) << 32 }
+
+pub fn u64_to_f32x2(x: u64) -> [f32; 2] {
+    [f32::from_bits(x as u32), f32::from_bits((x >> 32) as u32)]
+}
+
 pub unsafe fn mov_r_m64(addr: i32, r: i32) {
     // mov* m64, mm
     let data = read_mmx64s(r);
@@ -71,71 +129,71 @@ pub unsafe fn por_r128(source: reg128, r: i32) {
 
 pub unsafe fn psrlw_r64(r: i32, shift: u64) {
     // psrlw mm, {shift}
-    let destination: [u16; 4] = std::mem::transmute(read_mmx64s(r));
+    let destination = u64_to_u16x4(read_mmx64s(r));
     let shift = if shift > 15 { 16 } else { shift };
     let mut result = [0; 4];
     for i in 0..4 {
         result[i] = ((destination[i] as u32) >> shift) as u16
     }
-    write_mmx_reg64(r, std::mem::transmute(result));
+    write_mmx_reg64(r, u16x4_to_u64(result));
     transition_fpu_to_mmx();
 }
 pub unsafe fn psraw_r64(r: i32, shift: u64) {
     // psraw mm, {shift}
-    let destination: [i16; 4] = std::mem::transmute(read_mmx64s(r));
+    let destination = u64_to_i16x4(read_mmx64s(r));
     let shift = if shift > 15 { 16 } else { shift };
     let mut result = [0; 4];
     for i in 0..4 {
         result[i] = (destination[i] as i32 >> shift) as i16
     }
-    write_mmx_reg64(r, std::mem::transmute(result));
+    write_mmx_reg64(r, i16x4_to_u64(result));
     transition_fpu_to_mmx();
 }
 pub unsafe fn psllw_r64(r: i32, shift: u64) {
     // psllw mm, {shift}
-    let destination: [i16; 4] = std::mem::transmute(read_mmx64s(r));
+    let destination = u64_to_i16x4(read_mmx64s(r));
     let mut result = [0; 4];
     if shift <= 15 {
         for i in 0..4 {
             result[i] = destination[i] << shift
         }
     }
-    write_mmx_reg64(r, std::mem::transmute(result));
+    write_mmx_reg64(r, i16x4_to_u64(result));
     transition_fpu_to_mmx();
 }
 pub unsafe fn psrld_r64(r: i32, shift: u64) {
     // psrld mm, {shift}
-    let destination: [u32; 2] = std::mem::transmute(read_mmx64s(r));
+    let destination = u64_to_u32x2(read_mmx64s(r));
     let mut result = [0; 2];
     if shift <= 31 {
         for i in 0..2 {
             result[i] = destination[i] >> shift;
         }
     }
-    write_mmx_reg64(r, std::mem::transmute(result));
+    write_mmx_reg64(r, u32x2_to_u64(result));
     transition_fpu_to_mmx();
 }
 pub unsafe fn psrad_r64(r: i32, shift: u64) {
     // psrad mm, {shift}
-    let destination: [i32; 2] = std::mem::transmute(read_mmx64s(r));
+    let destination = u64_to_i32x2(read_mmx64s(r));
     let shift = if shift > 31 { 31 } else { shift };
     let mut result = [0; 2];
     for i in 0..2 {
         result[i] = destination[i] >> shift;
     }
-    write_mmx_reg64(r, std::mem::transmute(result));
+    write_mmx_reg64(r, i32x2_to_u64(result));
     transition_fpu_to_mmx();
 }
 pub unsafe fn pslld_r64(r: i32, shift: u64) {
     // pslld mm, {shift}
-    let destination: [i32; 2] = std::mem::transmute(read_mmx64s(r));
+    let destination = u64_to_i32x2(read_mmx64s(r));
     let mut result = [0; 2];
     if shift <= 31 {
         for i in 0..2 {
             result[i] = destination[i] << shift;
         }
     }
-    write_mmx_reg64(r, std::mem::transmute(result));
+    write_mmx_reg64(r, i32x2_to_u64(result));
     transition_fpu_to_mmx();
 }
 pub unsafe fn psrlq_r64(r: i32, shift: u64) {
