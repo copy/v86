@@ -157,13 +157,9 @@ impl F80 {
         result
     }
 
-    pub fn is_finite(self) -> bool {
-        // TODO: Can probably be done more efficiently
-        self != F80::POS_INFINITY && self != F80::NEG_INFINITY
-    }
+    pub fn is_finite(self) -> bool { self.sign_exponent & 0x7FFF != 0x7FFF }
     pub fn is_nan(self) -> bool {
-        // TODO: Can probably be done more efficiently
-        self != self
+        self.sign_exponent & 0x7FFF == 0x7FFF && self.mantissa & 0x7FFF_FFFF_FFFF_FFFF != 0
     }
 
     pub fn set_rounding_mode(mode: RoundingMode) {
