@@ -999,14 +999,14 @@ fn gen_add32(ctx: &mut JitContext, dest_operand: &WasmLocal, source_operand: &Lo
         is_inc: false,
     };
 
-    codegen::gen_set_last_op1(ctx.builder, &dest_operand);
+    codegen::gen_set_last_op1(ctx.builder, dest_operand);
 
-    ctx.builder.get_local(&dest_operand);
+    ctx.builder.get_local(dest_operand);
     source_operand.gen_get(ctx.builder);
     ctx.builder.add_i32();
     ctx.builder.set_local(dest_operand);
 
-    codegen::gen_set_last_result(ctx.builder, &dest_operand);
+    codegen::gen_set_last_result(ctx.builder, dest_operand);
     codegen::gen_set_last_op_size_and_flags_changed(ctx.builder, OPSIZE_32, FLAGS_ALL);
 }
 
@@ -1055,14 +1055,14 @@ fn gen_sub32(ctx: &mut JitContext, dest_operand: &WasmLocal, source_operand: &Lo
         is_dec: false,
     };
 
-    codegen::gen_set_last_op1(ctx.builder, &dest_operand);
+    codegen::gen_set_last_op1(ctx.builder, dest_operand);
 
-    ctx.builder.get_local(&dest_operand);
+    ctx.builder.get_local(dest_operand);
     source_operand.gen_get(ctx.builder);
     ctx.builder.sub_i32();
     ctx.builder.set_local(dest_operand);
 
-    codegen::gen_set_last_result(ctx.builder, &dest_operand);
+    codegen::gen_set_last_result(ctx.builder, dest_operand);
     codegen::gen_set_last_op_size_and_flags_changed(ctx.builder, OPSIZE_32, FLAGS_ALL | FLAG_SUB);
 }
 
@@ -1080,10 +1080,10 @@ fn gen_cmp(
 
     ctx.builder.const_i32(global_pointers::last_result as i32);
     if source_operand.is_zero() {
-        ctx.builder.get_local(&dest_operand);
+        ctx.builder.get_local(dest_operand);
     }
     else {
-        ctx.builder.get_local(&dest_operand);
+        ctx.builder.get_local(dest_operand);
         source_operand.gen_get(ctx.builder);
         ctx.builder.sub_i32();
     }
@@ -1095,7 +1095,7 @@ fn gen_cmp(
     ctx.builder.store_aligned_i32(0);
 
     ctx.builder.const_i32(global_pointers::last_op1 as i32);
-    ctx.builder.get_local(&dest_operand);
+    ctx.builder.get_local(dest_operand);
     if size == OPSIZE_8 || size == OPSIZE_16 {
         ctx.builder
             .const_i32(if size == OPSIZE_8 { 0xFF } else { 0xFFFF });
@@ -1135,7 +1135,7 @@ fn gen_adc8(ctx: &mut JitContext, dest_operand: &WasmLocal, source_operand: &Loc
     };
 }
 fn gen_adc32(ctx: &mut JitContext, dest_operand: &WasmLocal, source_operand: &LocalOrImmediate) {
-    ctx.builder.get_local(&dest_operand);
+    ctx.builder.get_local(dest_operand);
     source_operand.gen_get(ctx.builder);
     ctx.builder.add_i32();
     codegen::gen_getcf(ctx, ConditionNegate::False);
@@ -1156,8 +1156,8 @@ fn gen_adc32(ctx: &mut JitContext, dest_operand: &WasmLocal, source_operand: &Lo
     ctx.builder.and_i32();
 
     // cf: (dest_operand ^ ((dest_operand ^ source_operand) & (source_operand ^ res))) >> op_size & FLAG_CARRY
-    ctx.builder.get_local(&dest_operand);
-    ctx.builder.get_local(&dest_operand);
+    ctx.builder.get_local(dest_operand);
+    ctx.builder.get_local(dest_operand);
     source_operand.gen_get(ctx.builder);
     ctx.builder.xor_i32();
     source_operand.gen_get(ctx.builder);
@@ -1172,7 +1172,7 @@ fn gen_adc32(ctx: &mut JitContext, dest_operand: &WasmLocal, source_operand: &Lo
     ctx.builder.or_i32();
 
     // af: (dest_operand ^ source_operand ^ res) & FLAG_ADJUST
-    ctx.builder.get_local(&dest_operand);
+    ctx.builder.get_local(dest_operand);
     source_operand.gen_get(ctx.builder);
     ctx.builder.get_local(&res);
     ctx.builder.xor_i32();
@@ -1185,7 +1185,7 @@ fn gen_adc32(ctx: &mut JitContext, dest_operand: &WasmLocal, source_operand: &Lo
     source_operand.gen_get(ctx.builder);
     ctx.builder.get_local(&res);
     ctx.builder.xor_i32();
-    ctx.builder.get_local(&dest_operand);
+    ctx.builder.get_local(dest_operand);
     ctx.builder.get_local(&res);
     ctx.builder.xor_i32();
     ctx.builder.and_i32();
@@ -1234,7 +1234,7 @@ fn gen_sbb8(ctx: &mut JitContext, dest_operand: &WasmLocal, source_operand: &Loc
     };
 }
 fn gen_sbb32(ctx: &mut JitContext, dest_operand: &WasmLocal, source_operand: &LocalOrImmediate) {
-    ctx.builder.get_local(&dest_operand);
+    ctx.builder.get_local(dest_operand);
     source_operand.gen_get(ctx.builder);
     ctx.builder.sub_i32();
     codegen::gen_getcf(ctx, ConditionNegate::False);
@@ -1260,7 +1260,7 @@ fn gen_sbb32(ctx: &mut JitContext, dest_operand: &WasmLocal, source_operand: &Lo
     source_operand.gen_get(ctx.builder);
     ctx.builder.xor_i32();
     source_operand.gen_get(ctx.builder);
-    ctx.builder.get_local(&dest_operand);
+    ctx.builder.get_local(dest_operand);
     ctx.builder.xor_i32();
     ctx.builder.and_i32();
     ctx.builder.xor_i32();
@@ -1271,7 +1271,7 @@ fn gen_sbb32(ctx: &mut JitContext, dest_operand: &WasmLocal, source_operand: &Lo
     ctx.builder.or_i32();
 
     // af: (dest_operand ^ source_operand ^ res) & FLAG_ADJUST
-    ctx.builder.get_local(&dest_operand);
+    ctx.builder.get_local(dest_operand);
     source_operand.gen_get(ctx.builder);
     ctx.builder.get_local(&res);
     ctx.builder.xor_i32();
@@ -1282,10 +1282,10 @@ fn gen_sbb32(ctx: &mut JitContext, dest_operand: &WasmLocal, source_operand: &Lo
 
     // of: ((source_operand ^ dest_operand) & (res ^ dest_operand)) >> op_size << 11 & FLAG_OVERFLOW
     source_operand.gen_get(ctx.builder);
-    ctx.builder.get_local(&dest_operand);
+    ctx.builder.get_local(dest_operand);
     ctx.builder.xor_i32();
     ctx.builder.get_local(&res);
-    ctx.builder.get_local(&dest_operand);
+    ctx.builder.get_local(dest_operand);
     ctx.builder.xor_i32();
     ctx.builder.and_i32();
     ctx.builder.const_i32(31 - 11);
@@ -1340,12 +1340,12 @@ fn gen_and32(ctx: &mut JitContext, dest_operand: &WasmLocal, source_operand: &Lo
         dest: local_to_instruction_operand(ctx, dest_operand),
     };
 
-    ctx.builder.get_local(&dest_operand);
+    ctx.builder.get_local(dest_operand);
     source_operand.gen_get(ctx.builder);
     ctx.builder.and_i32();
     ctx.builder.set_local(dest_operand);
 
-    codegen::gen_set_last_result(ctx.builder, &dest_operand);
+    codegen::gen_set_last_result(ctx.builder, dest_operand);
     codegen::gen_set_last_op_size_and_flags_changed(
         ctx.builder,
         OPSIZE_32,
@@ -1373,10 +1373,10 @@ fn gen_test(
 
     ctx.builder.const_i32(global_pointers::last_result as i32);
     if is_self_test {
-        ctx.builder.get_local(&dest_operand);
+        ctx.builder.get_local(dest_operand);
     }
     else {
-        ctx.builder.get_local(&dest_operand);
+        ctx.builder.get_local(dest_operand);
         source_operand.gen_get(ctx.builder);
         ctx.builder.and_i32();
     }
@@ -1427,12 +1427,12 @@ fn gen_or32(ctx: &mut JitContext, dest_operand: &WasmLocal, source_operand: &Loc
         dest: local_to_instruction_operand(ctx, dest_operand),
     };
 
-    ctx.builder.get_local(&dest_operand);
+    ctx.builder.get_local(dest_operand);
     source_operand.gen_get(ctx.builder);
     ctx.builder.or_i32();
     ctx.builder.set_local(dest_operand);
 
-    codegen::gen_set_last_result(ctx.builder, &dest_operand);
+    codegen::gen_set_last_result(ctx.builder, dest_operand);
     codegen::gen_set_last_op_size_and_flags_changed(
         ctx.builder,
         OPSIZE_32,
@@ -1477,13 +1477,13 @@ fn gen_xor32(ctx: &mut JitContext, dest_operand: &WasmLocal, source_operand: &Lo
     // - Skip setting opsize (not relevant for SF, ZF, and PF on zero)
     }
     else {
-        ctx.builder.get_local(&dest_operand);
+        ctx.builder.get_local(dest_operand);
         source_operand.gen_get(ctx.builder);
         ctx.builder.xor_i32();
         ctx.builder.set_local(dest_operand);
     }
 
-    codegen::gen_set_last_result(ctx.builder, &dest_operand);
+    codegen::gen_set_last_result(ctx.builder, dest_operand);
     codegen::gen_set_last_op_size_and_flags_changed(
         ctx.builder,
         OPSIZE_32,
@@ -1626,7 +1626,7 @@ fn gen_shl32(ctx: &mut JitContext, dest_operand: &WasmLocal, source_operand: &Lo
         },
     };
 
-    builder.get_local(&dest_operand);
+    builder.get_local(dest_operand);
     ShiftCount::gen_get_thirtytwo_minus(builder, &count);
     builder.shr_u_i32();
     builder.const_i32(1);
@@ -1653,7 +1653,7 @@ fn gen_shl32(ctx: &mut JitContext, dest_operand: &WasmLocal, source_operand: &Lo
     builder.or_i32();
     {
         builder.get_local(&b);
-        builder.get_local(&dest_operand);
+        builder.get_local(dest_operand);
         builder.const_i32(31);
         builder.shr_u_i32();
         builder.xor_i32();
@@ -1801,10 +1801,10 @@ fn gen_xadd32(ctx: &mut JitContext, dest_operand: &WasmLocal, r: u32) {
     ctx.builder.get_local(&ctx.register_locals[r as usize]);
     let tmp = ctx.builder.set_new_local();
 
-    ctx.builder.get_local(&dest_operand);
+    ctx.builder.get_local(dest_operand);
     codegen::gen_set_reg32(ctx, r);
 
-    gen_add32(ctx, &dest_operand, &LocalOrImmediate::WasmLocal(&tmp));
+    gen_add32(ctx, dest_operand, &LocalOrImmediate::WasmLocal(&tmp));
 
     ctx.builder.free_local(tmp);
 }
@@ -1921,7 +1921,7 @@ fn gen_imul3_reg32(
     source_operand1: &WasmLocal,
     source_operand2: &LocalOrImmediate,
 ) {
-    builder.get_local(&source_operand1);
+    builder.get_local(source_operand1);
     builder.extend_signed_i32_to_i64();
     source_operand2.gen_get(builder);
     builder.extend_signed_i32_to_i64();
@@ -1929,9 +1929,9 @@ fn gen_imul3_reg32(
 
     let result = builder.tee_new_local_i64();
     builder.wrap_i64_to_i32();
-    builder.set_local(&dest_operand);
+    builder.set_local(dest_operand);
 
-    codegen::gen_set_last_result(builder, &dest_operand);
+    codegen::gen_set_last_result(builder, dest_operand);
     codegen::gen_set_last_op_size_and_flags_changed(
         builder,
         OPSIZE_32,
@@ -2137,14 +2137,14 @@ fn gen_bit_rmw(
 }
 
 fn gen_bsf32(ctx: &mut JitContext, dest_operand: &WasmLocal, source_operand: &LocalOrImmediate) {
-    ctx.builder.get_local(&dest_operand);
+    ctx.builder.get_local(dest_operand);
     source_operand.gen_get(ctx.builder);
     ctx.builder.call_fn2_ret("bsf32");
     ctx.builder.set_local(dest_operand);
 }
 
 fn gen_bsr32(ctx: &mut JitContext, dest_operand: &WasmLocal, source_operand: &LocalOrImmediate) {
-    ctx.builder.get_local(&dest_operand);
+    ctx.builder.get_local(dest_operand);
     source_operand.gen_get(ctx.builder);
     ctx.builder.call_fn2_ret("bsr32");
     ctx.builder.set_local(dest_operand);
@@ -2371,7 +2371,7 @@ fn gen_inc(ctx: &mut JitContext, dest_operand: &WasmLocal, size: i32) {
     ctx.builder.store_aligned_i32(0);
 
     ctx.builder.const_i32(global_pointers::last_op1 as i32);
-    ctx.builder.get_local(&dest_operand);
+    ctx.builder.get_local(dest_operand);
     if size == OPSIZE_8 || size == OPSIZE_16 {
         ctx.builder
             .const_i32(if size == OPSIZE_8 { 0xFF } else { 0xFFFF });
@@ -2390,7 +2390,7 @@ fn gen_inc(ctx: &mut JitContext, dest_operand: &WasmLocal, size: i32) {
     }
 
     ctx.builder.const_i32(global_pointers::last_result as i32);
-    ctx.builder.get_local(&dest_operand);
+    ctx.builder.get_local(dest_operand);
     if size == OPSIZE_16 {
         ctx.builder.const_i32(0xFFFF);
         ctx.builder.and_i32();
@@ -2421,7 +2421,7 @@ fn gen_dec(ctx: &mut JitContext, dest_operand: &WasmLocal, size: i32) {
     ctx.builder.store_aligned_i32(0);
 
     ctx.builder.const_i32(global_pointers::last_op1 as i32);
-    ctx.builder.get_local(&dest_operand);
+    ctx.builder.get_local(dest_operand);
     if size == OPSIZE_8 || size == OPSIZE_16 {
         ctx.builder
             .const_i32(if size == OPSIZE_8 { 0xFF } else { 0xFFFF });
@@ -2440,7 +2440,7 @@ fn gen_dec(ctx: &mut JitContext, dest_operand: &WasmLocal, size: i32) {
     }
 
     ctx.builder.const_i32(global_pointers::last_result as i32);
-    ctx.builder.get_local(&dest_operand);
+    ctx.builder.get_local(dest_operand);
     if size == OPSIZE_16 {
         ctx.builder.const_i32(0xFFFF);
         ctx.builder.and_i32();
@@ -2461,10 +2461,10 @@ fn gen_dec32(ctx: &mut JitContext, dest_operand: &WasmLocal) {
     gen_dec(ctx, dest_operand, OPSIZE_32)
 }
 
-fn gen_inc16_r(ctx: &mut JitContext, r: u32) { gen_inc16(ctx, &mut ctx.reg(r)) }
-fn gen_inc32_r(ctx: &mut JitContext, r: u32) { gen_inc32(ctx, &mut ctx.reg(r)) }
-fn gen_dec16_r(ctx: &mut JitContext, r: u32) { gen_dec16(ctx, &mut ctx.reg(r)) }
-fn gen_dec32_r(ctx: &mut JitContext, r: u32) { gen_dec32(ctx, &mut ctx.reg(r)) }
+fn gen_inc16_r(ctx: &mut JitContext, r: u32) { gen_inc16(ctx, &ctx.reg(r)) }
+fn gen_inc32_r(ctx: &mut JitContext, r: u32) { gen_inc32(ctx, &ctx.reg(r)) }
+fn gen_dec16_r(ctx: &mut JitContext, r: u32) { gen_dec16(ctx, &ctx.reg(r)) }
+fn gen_dec32_r(ctx: &mut JitContext, r: u32) { gen_dec32(ctx, &ctx.reg(r)) }
 
 fn gen_not16(ctx: &mut JitContext, dest_operand: &WasmLocal) {
     let builder = &mut ctx.builder;
@@ -2494,11 +2494,11 @@ fn gen_neg32(ctx: &mut JitContext, dest_operand: &WasmLocal) {
     builder.store_aligned_i32(0);
 
     builder.const_i32(0);
-    builder.get_local(&dest_operand);
+    builder.get_local(dest_operand);
     builder.sub_i32();
     builder.set_local(dest_operand);
 
-    codegen::gen_set_last_result(builder, &dest_operand);
+    codegen::gen_set_last_result(builder, dest_operand);
     codegen::gen_set_last_op_size_and_flags_changed(builder, OPSIZE_32, FLAGS_ALL | FLAG_SUB);
 }
 
@@ -2843,7 +2843,7 @@ define_instruction_read32!(gen_test32, instr32_85_mem_jit, instr32_85_reg_jit);
 
 pub fn instr_86_mem_jit(ctx: &mut JitContext, modrm_byte: ModrmByte, r: u32) {
     codegen::gen_modrm_resolve_with_local(ctx, modrm_byte, &|ctx, addr| {
-        codegen::gen_safe_read_write(ctx, BitSize::BYTE, &addr, &|ref mut ctx| {
+        codegen::gen_safe_read_write(ctx, BitSize::BYTE, addr, &|ref mut ctx| {
             codegen::gen_get_reg8(ctx, r);
             let tmp = ctx.builder.set_new_local();
             codegen::gen_set_reg8(ctx, r);
@@ -2863,7 +2863,7 @@ pub fn instr_86_reg_jit(ctx: &mut JitContext, r1: u32, r2: u32) {
 }
 pub fn instr16_87_mem_jit(ctx: &mut JitContext, modrm_byte: ModrmByte, r: u32) {
     codegen::gen_modrm_resolve_with_local(ctx, modrm_byte, &|ctx, addr| {
-        codegen::gen_safe_read_write(ctx, BitSize::WORD, &addr, &|ref mut ctx| {
+        codegen::gen_safe_read_write(ctx, BitSize::WORD, addr, &|ref mut ctx| {
             codegen::gen_get_reg16(ctx, r);
             let tmp = ctx.builder.set_new_local();
             codegen::gen_set_reg16(ctx, r);
@@ -2874,7 +2874,7 @@ pub fn instr16_87_mem_jit(ctx: &mut JitContext, modrm_byte: ModrmByte, r: u32) {
 }
 pub fn instr32_87_mem_jit(ctx: &mut JitContext, modrm_byte: ModrmByte, r: u32) {
     codegen::gen_modrm_resolve_with_local(ctx, modrm_byte, &|ctx, addr| {
-        codegen::gen_safe_read_write(ctx, BitSize::DWORD, &addr, &|ref mut ctx| {
+        codegen::gen_safe_read_write(ctx, BitSize::DWORD, addr, &|ref mut ctx| {
             codegen::gen_get_reg32(ctx, r);
             let tmp = ctx.builder.set_new_local();
             codegen::gen_set_reg32(ctx, r);
@@ -2906,7 +2906,7 @@ pub fn instr_88_mem_jit(ctx: &mut JitContext, modrm_byte: ModrmByte, r: u32) {
     codegen::gen_modrm_resolve_with_local(ctx, modrm_byte, &|ctx, addr| {
         codegen::gen_get_reg8(ctx, r);
         let value_local = ctx.builder.set_new_local();
-        codegen::gen_safe_write8(ctx, &addr, &value_local);
+        codegen::gen_safe_write8(ctx, addr, &value_local);
         ctx.builder.free_local(value_local);
     });
 }
@@ -2924,7 +2924,7 @@ pub fn instr16_89_reg_jit(ctx: &mut JitContext, r1: u32, r2: u32) {
 }
 pub fn instr32_89_mem_jit(ctx: &mut JitContext, modrm_byte: ModrmByte, r: u32) {
     codegen::gen_modrm_resolve_with_local(ctx, modrm_byte, &|ctx, addr| {
-        codegen::gen_safe_write32(ctx, &addr, &ctx.reg(r));
+        codegen::gen_safe_write32(ctx, addr, &ctx.reg(r));
     });
 }
 pub fn instr32_89_reg_jit(ctx: &mut JitContext, r1: u32, r2: u32) {
@@ -5503,7 +5503,7 @@ pub fn instr_C6_0_mem_jit(ctx: &mut JitContext, modrm_byte: ModrmByte, imm: u32)
     codegen::gen_modrm_resolve_with_local(ctx, modrm_byte, &|ctx, addr| {
         ctx.builder.const_i32(imm as i32);
         let value_local = ctx.builder.set_new_local();
-        codegen::gen_safe_write8(ctx, &addr, &value_local);
+        codegen::gen_safe_write8(ctx, addr, &value_local);
         ctx.builder.free_local(value_local);
     });
 }
@@ -5518,7 +5518,7 @@ pub fn instr16_C7_0_mem_jit(ctx: &mut JitContext, modrm_byte: ModrmByte, imm: u3
     codegen::gen_modrm_resolve_with_local(ctx, modrm_byte, &|ctx, addr| {
         ctx.builder.const_i32(imm as i32);
         let value_local = ctx.builder.set_new_local();
-        codegen::gen_safe_write16(ctx, &addr, &value_local);
+        codegen::gen_safe_write16(ctx, addr, &value_local);
         ctx.builder.free_local(value_local);
     });
 }
@@ -5533,7 +5533,7 @@ pub fn instr32_C7_0_mem_jit(ctx: &mut JitContext, modrm_byte: ModrmByte, imm: u3
     codegen::gen_modrm_resolve_with_local(ctx, modrm_byte, &|ctx, addr| {
         ctx.builder.const_i32(imm as i32);
         let value_local = ctx.builder.set_new_local();
-        codegen::gen_safe_write32(ctx, &addr, &value_local);
+        codegen::gen_safe_write32(ctx, addr, &value_local);
         ctx.builder.free_local(value_local);
     });
 }
@@ -6917,7 +6917,7 @@ pub fn instr32_0FA8_jit(ctx: &mut JitContext) { codegen::gen_push32_sreg(ctx, re
 
 pub fn instr16_0FA3_reg_jit(ctx: &mut JitContext, r1: u32, r2: u32) {
     gen_bt(
-        &mut ctx.builder,
+        ctx.builder,
         &ctx.register_locals[r1 as usize],
         &LocalOrImmediate::WasmLocal(&ctx.register_locals[r2 as usize]),
         15,
@@ -6935,7 +6935,7 @@ pub fn instr16_0FA3_mem_jit(ctx: &mut JitContext, modrm_byte: ModrmByte, r: u32)
     ctx.builder.free_local(address_local);
     let value = ctx.builder.set_new_local();
     gen_bt(
-        &mut ctx.builder,
+        ctx.builder,
         &value,
         &LocalOrImmediate::WasmLocal(&ctx.register_locals[r as usize]),
         7,
@@ -6944,7 +6944,7 @@ pub fn instr16_0FA3_mem_jit(ctx: &mut JitContext, modrm_byte: ModrmByte, r: u32)
 }
 pub fn instr32_0FA3_reg_jit(ctx: &mut JitContext, r1: u32, r2: u32) {
     gen_bt(
-        &mut ctx.builder,
+        ctx.builder,
         &ctx.register_locals[r1 as usize],
         &LocalOrImmediate::WasmLocal(&ctx.register_locals[r2 as usize]),
         31,
@@ -6961,7 +6961,7 @@ pub fn instr32_0FA3_mem_jit(ctx: &mut JitContext, modrm_byte: ModrmByte, r: u32)
     ctx.builder.free_local(address_local);
     let value = ctx.builder.set_new_local();
     gen_bt(
-        &mut ctx.builder,
+        ctx.builder,
         &value,
         &LocalOrImmediate::WasmLocal(&ctx.register_locals[r as usize]),
         7,
@@ -6971,7 +6971,7 @@ pub fn instr32_0FA3_mem_jit(ctx: &mut JitContext, modrm_byte: ModrmByte, r: u32)
 
 pub fn instr16_0FAB_reg_jit(ctx: &mut JitContext, r1: u32, r2: u32) {
     gen_bts(
-        &mut ctx.builder,
+        ctx.builder,
         &ctx.register_locals[r1 as usize],
         &LocalOrImmediate::WasmLocal(&ctx.register_locals[r2 as usize]),
         15,
@@ -6988,7 +6988,7 @@ pub fn instr16_0FAB_mem_jit(ctx: &mut JitContext, modrm_byte: ModrmByte, r: u32)
 }
 pub fn instr32_0FAB_reg_jit(ctx: &mut JitContext, r1: u32, r2: u32) {
     gen_bts(
-        &mut ctx.builder,
+        ctx.builder,
         &ctx.register_locals[r1 as usize],
         &LocalOrImmediate::WasmLocal(&ctx.register_locals[r2 as usize]),
         31,
@@ -7006,7 +7006,7 @@ pub fn instr32_0FAB_mem_jit(ctx: &mut JitContext, modrm_byte: ModrmByte, r: u32)
 
 pub fn instr16_0FB3_reg_jit(ctx: &mut JitContext, r1: u32, r2: u32) {
     gen_btr(
-        &mut ctx.builder,
+        ctx.builder,
         &ctx.register_locals[r1 as usize],
         &LocalOrImmediate::WasmLocal(&ctx.register_locals[r2 as usize]),
         15,
@@ -7023,7 +7023,7 @@ pub fn instr16_0FB3_mem_jit(ctx: &mut JitContext, modrm_byte: ModrmByte, r: u32)
 }
 pub fn instr32_0FB3_reg_jit(ctx: &mut JitContext, r1: u32, r2: u32) {
     gen_btr(
-        &mut ctx.builder,
+        ctx.builder,
         &ctx.register_locals[r1 as usize],
         &LocalOrImmediate::WasmLocal(&ctx.register_locals[r2 as usize]),
         31,
@@ -7041,7 +7041,7 @@ pub fn instr32_0FB3_mem_jit(ctx: &mut JitContext, modrm_byte: ModrmByte, r: u32)
 
 pub fn instr16_0FBB_reg_jit(ctx: &mut JitContext, r1: u32, r2: u32) {
     gen_btc(
-        &mut ctx.builder,
+        ctx.builder,
         &ctx.register_locals[r1 as usize],
         &LocalOrImmediate::WasmLocal(&ctx.register_locals[r2 as usize]),
         15,
@@ -7058,7 +7058,7 @@ pub fn instr16_0FBB_mem_jit(ctx: &mut JitContext, modrm_byte: ModrmByte, r: u32)
 }
 pub fn instr32_0FBB_reg_jit(ctx: &mut JitContext, r1: u32, r2: u32) {
     gen_btc(
-        &mut ctx.builder,
+        ctx.builder,
         &ctx.register_locals[r1 as usize],
         &LocalOrImmediate::WasmLocal(&ctx.register_locals[r2 as usize]),
         31,
@@ -7076,7 +7076,7 @@ pub fn instr32_0FBB_mem_jit(ctx: &mut JitContext, modrm_byte: ModrmByte, r: u32)
 
 pub fn instr16_0FBA_4_reg_jit(ctx: &mut JitContext, r: u32, imm8: u32) {
     gen_bt(
-        &mut ctx.builder,
+        ctx.builder,
         &ctx.register_locals[r as usize],
         &LocalOrImmediate::Immediate(imm8 as i32),
         15,
@@ -7094,7 +7094,7 @@ pub fn instr16_0FBA_4_mem_jit(ctx: &mut JitContext, modrm_byte: ModrmByte, imm8:
     ctx.builder.free_local(address_local);
     let value = ctx.builder.set_new_local();
     gen_bt(
-        &mut ctx.builder,
+        ctx.builder,
         &value,
         &LocalOrImmediate::Immediate(imm8 as i32),
         7,
@@ -7103,7 +7103,7 @@ pub fn instr16_0FBA_4_mem_jit(ctx: &mut JitContext, modrm_byte: ModrmByte, imm8:
 }
 pub fn instr32_0FBA_4_reg_jit(ctx: &mut JitContext, r: u32, imm8: u32) {
     gen_bt(
-        &mut ctx.builder,
+        ctx.builder,
         &ctx.register_locals[r as usize],
         &LocalOrImmediate::Immediate(imm8 as i32),
         31,
@@ -7121,7 +7121,7 @@ pub fn instr32_0FBA_4_mem_jit(ctx: &mut JitContext, modrm_byte: ModrmByte, imm8:
     ctx.builder.free_local(address_local);
     let value = ctx.builder.set_new_local();
     gen_bt(
-        &mut ctx.builder,
+        ctx.builder,
         &value,
         &LocalOrImmediate::Immediate(imm8 as i32),
         7,
@@ -7131,7 +7131,7 @@ pub fn instr32_0FBA_4_mem_jit(ctx: &mut JitContext, modrm_byte: ModrmByte, imm8:
 
 pub fn instr16_0FBA_5_reg_jit(ctx: &mut JitContext, r: u32, imm8: u32) {
     gen_bts(
-        &mut ctx.builder,
+        ctx.builder,
         &ctx.register_locals[r as usize],
         &LocalOrImmediate::Immediate(imm8 as i32),
         15,
@@ -7148,7 +7148,7 @@ pub fn instr16_0FBA_5_mem_jit(ctx: &mut JitContext, modrm_byte: ModrmByte, imm8:
 }
 pub fn instr32_0FBA_5_reg_jit(ctx: &mut JitContext, r: u32, imm8: u32) {
     gen_bts(
-        &mut ctx.builder,
+        ctx.builder,
         &ctx.register_locals[r as usize],
         &LocalOrImmediate::Immediate(imm8 as i32),
         31,
@@ -7166,7 +7166,7 @@ pub fn instr32_0FBA_5_mem_jit(ctx: &mut JitContext, modrm_byte: ModrmByte, imm8:
 
 pub fn instr16_0FBA_6_reg_jit(ctx: &mut JitContext, r: u32, imm8: u32) {
     gen_btr(
-        &mut ctx.builder,
+        ctx.builder,
         &ctx.register_locals[r as usize],
         &LocalOrImmediate::Immediate(imm8 as i32),
         15,
@@ -7183,7 +7183,7 @@ pub fn instr16_0FBA_6_mem_jit(ctx: &mut JitContext, modrm_byte: ModrmByte, imm8:
 }
 pub fn instr32_0FBA_6_reg_jit(ctx: &mut JitContext, r: u32, imm8: u32) {
     gen_btr(
-        &mut ctx.builder,
+        ctx.builder,
         &ctx.register_locals[r as usize],
         &LocalOrImmediate::Immediate(imm8 as i32),
         31,
@@ -7201,7 +7201,7 @@ pub fn instr32_0FBA_6_mem_jit(ctx: &mut JitContext, modrm_byte: ModrmByte, imm8:
 
 pub fn instr16_0FBA_7_reg_jit(ctx: &mut JitContext, r: u32, imm8: u32) {
     gen_btc(
-        &mut ctx.builder,
+        ctx.builder,
         &ctx.register_locals[r as usize],
         &LocalOrImmediate::Immediate(imm8 as i32),
         15,
@@ -7218,7 +7218,7 @@ pub fn instr16_0FBA_7_mem_jit(ctx: &mut JitContext, modrm_byte: ModrmByte, imm8:
 }
 pub fn instr32_0FBA_7_reg_jit(ctx: &mut JitContext, r: u32, imm8: u32) {
     gen_btc(
-        &mut ctx.builder,
+        ctx.builder,
         &ctx.register_locals[r as usize],
         &LocalOrImmediate::Immediate(imm8 as i32),
         31,

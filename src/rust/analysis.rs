@@ -24,7 +24,7 @@ pub struct Analysis {
     pub ty: AnalysisType,
 }
 
-pub fn analyze_step(mut cpu: &mut CpuContext) -> Analysis {
+pub fn analyze_step(cpu: &mut CpuContext) -> Analysis {
     let mut analysis = Analysis {
         no_next_instruction: false,
         absolute_jump: false,
@@ -33,7 +33,7 @@ pub fn analyze_step(mut cpu: &mut CpuContext) -> Analysis {
     };
     cpu.prefixes = 0;
     let opcode = cpu.read_imm8() as u32 | (cpu.osize_32() as u32) << 8;
-    gen::analyzer::analyzer(opcode, &mut cpu, &mut analysis);
+    gen::analyzer::analyzer(opcode, cpu, &mut analysis);
     analysis
 }
 

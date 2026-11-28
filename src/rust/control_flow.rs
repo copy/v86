@@ -115,7 +115,7 @@ impl WasmStructure {
     fn branches(&self, edges: &Graph) -> HashSet<u32> {
         fn handle(block: &WasmStructure, edges: &Graph, result: &mut HashSet<u32>) {
             match block {
-                WasmStructure::BasicBlock(addr) => result.extend(edges.get(&addr).unwrap()),
+                WasmStructure::BasicBlock(addr) => result.extend(edges.get(addr).unwrap()),
                 WasmStructure::Dispatcher(entries) => result.extend(entries),
                 WasmStructure::Loop(children) | WasmStructure::Block(children) => {
                     for c in children.iter() {
@@ -289,7 +289,7 @@ pub fn loopify(nodes: &Graph) -> Vec<WasmStructure> {
                     subgroup_edges.insert(
                         *elem,
                         nodes
-                            .get(&elem)
+                            .get(elem)
                             .unwrap()
                             .iter()
                             .filter(|dest| {

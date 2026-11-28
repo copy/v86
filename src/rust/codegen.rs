@@ -354,14 +354,14 @@ fn gen_get_last_result(builder: &mut WasmBuilder, previous_instruction: &Instruc
         | Instruction::NonZeroShift {
             dest: InstructionOperandDest::WasmLocal(l),
             opsize: OPSIZE_32,
-        } => builder.get_local(&l),
+        } => builder.get_local(l),
         Instruction::Cmp {
             dest: InstructionOperandDest::WasmLocal(l),
             source,
             opsize: OPSIZE_32,
         } => {
             if source.is_zero() {
-                builder.get_local(&l)
+                builder.get_local(l)
             }
             else {
                 builder.load_fixed_i32(global_pointers::last_result as u32)
@@ -379,7 +379,7 @@ fn gen_get_last_op1(builder: &mut WasmBuilder, previous_instruction: &Instructio
             dest: InstructionOperandDest::WasmLocal(l),
             source: _,
             opsize: OPSIZE_32,
-        } => builder.get_local(&l),
+        } => builder.get_local(l),
         _ => builder.load_fixed_i32(global_pointers::last_op1 as u32),
     }
 }
@@ -539,10 +539,10 @@ pub fn gen_safe_read32(ctx: &mut JitContext, address_local: &WasmLocal) {
     gen_safe_read(ctx, BitSize::DWORD, address_local, None);
 }
 pub fn gen_safe_read64(ctx: &mut JitContext, address_local: &WasmLocal) {
-    gen_safe_read(ctx, BitSize::QWORD, &address_local, None);
+    gen_safe_read(ctx, BitSize::QWORD, address_local, None);
 }
 pub fn gen_safe_read128(ctx: &mut JitContext, address_local: &WasmLocal, where_to_write: u32) {
-    gen_safe_read(ctx, BitSize::DQWORD, &address_local, Some(where_to_write));
+    gen_safe_read(ctx, BitSize::DQWORD, address_local, Some(where_to_write));
 }
 
 // only used internally for gen_safe_write
@@ -644,7 +644,7 @@ fn gen_safe_read(
     //   fast: mem[(entry & ~0xFFF) ^ addr]
 
     let cont = ctx.builder.block_void();
-    ctx.builder.get_local(&address_local);
+    ctx.builder.get_local(address_local);
 
     ctx.builder.const_i32(12);
     ctx.builder.shr_u_i32();
@@ -656,12 +656,12 @@ fn gen_safe_read(
     let entry_local = ctx.builder.tee_new_local();
 
     ctx.builder.const_i32(
-        (0xFFF
+        0xFFF
             & !TLB_READONLY
             & !TLB_GLOBAL
             & !TLB_HAS_CODE
             & !TLB_NO_EXEC
-            & !(if ctx.cpu.cpl3() { 0 } else { TLB_NO_USER })),
+            & !(if ctx.cpu.cpl3() { 0 } else { TLB_NO_USER }),
     );
     ctx.builder.and_i32();
 
@@ -669,7 +669,7 @@ fn gen_safe_read(
     ctx.builder.eq_i32();
 
     if bits != BitSize::BYTE {
-        ctx.builder.get_local(&address_local);
+        ctx.builder.get_local(address_local);
         ctx.builder.const_i32(0xFFF);
         ctx.builder.and_i32();
         ctx.builder.const_i32(0x1000 - bits.bytes() as i32);
@@ -681,12 +681,12 @@ fn gen_safe_read(
     ctx.builder.br_if(cont);
 
     if cfg!(feature = "profiler") {
-        ctx.builder.get_local(&address_local);
+        ctx.builder.get_local(address_local);
         ctx.builder.get_local(&entry_local);
         ctx.builder.call_fn2("report_safe_read_jit_slow");
     }
 
-    ctx.builder.get_local(&address_local);
+    ctx.builder.get_local(address_local);
     ctx.builder
         .const_i32(ctx.start_of_current_instruction as i32 & 0xFFF);
     match bits {
@@ -729,7 +729,7 @@ fn gen_safe_read(
     ctx.builder.get_local(&entry_local);
     ctx.builder.const_i32(!0xFFF);
     ctx.builder.and_i32();
-    ctx.builder.get_local(&address_local);
+    ctx.builder.get_local(address_local);
     ctx.builder.xor_i32();
 
     // where_to_write is only used by dqword
@@ -782,7 +782,7 @@ pub fn gen_get_phys_eip_plus_mem(ctx: &mut JitContext, address_local: &WasmLocal
     //      already correct (pointing at the current instruction)
 
     let cont = ctx.builder.block_void();
-    ctx.builder.get_local(&address_local);
+    ctx.builder.get_local(address_local);
 
     ctx.builder.const_i32(12);
     ctx.builder.shr_u_i32();
@@ -794,11 +794,11 @@ pub fn gen_get_phys_eip_plus_mem(ctx: &mut JitContext, address_local: &WasmLocal
     let entry_local = ctx.builder.tee_new_local();
 
     ctx.builder.const_i32(
-        (0xFFF
+        0xFFF
             & !TLB_READONLY
             & !TLB_GLOBAL
             & !TLB_HAS_CODE
-            & !(if ctx.cpu.cpl3() { 0 } else { TLB_NO_USER })),
+            & !(if ctx.cpu.cpl3() { 0 } else { TLB_NO_USER }),
     );
     ctx.builder.and_i32();
 
@@ -808,12 +808,12 @@ pub fn gen_get_phys_eip_plus_mem(ctx: &mut JitContext, address_local: &WasmLocal
     ctx.builder.br_if(cont);
 
     if cfg!(feature = "profiler") {
-        ctx.builder.get_local(&address_local);
+        ctx.builder.get_local(address_local);
         ctx.builder.get_local(&entry_local);
         ctx.builder.call_fn2("report_safe_read_jit_slow");
     }
 
-    ctx.builder.get_local(&address_local);
+    ctx.builder.get_local(address_local);
     ctx.builder.call_fn1_ret("get_phys_eip_slow_jit");
 
     ctx.builder.tee_local(&entry_local);
@@ -839,7 +839,7 @@ pub fn gen_get_phys_eip_plus_mem(ctx: &mut JitContext, address_local: &WasmLocal
     ctx.builder.get_local(&entry_local);
     ctx.builder.const_i32(!0xFFF);
     ctx.builder.and_i32();
-    ctx.builder.get_local(&address_local);
+    ctx.builder.get_local(address_local);
     ctx.builder.xor_i32();
 
     ctx.builder.free_local(entry_local);
@@ -861,7 +861,7 @@ fn gen_safe_write(
     //   fast: mem[(entry & ~0xFFF) ^ addr] <- value
 
     let cont = ctx.builder.block_void();
-    ctx.builder.get_local(&address_local);
+    ctx.builder.get_local(address_local);
 
     ctx.builder.const_i32(12);
     ctx.builder.shr_u_i32();
@@ -881,7 +881,7 @@ fn gen_safe_write(
     ctx.builder.eq_i32();
 
     if bits != BitSize::BYTE {
-        ctx.builder.get_local(&address_local);
+        ctx.builder.get_local(address_local);
         ctx.builder.const_i32(0xFFF);
         ctx.builder.and_i32();
         ctx.builder.const_i32(0x1000 - bits.bytes() as i32);
@@ -893,12 +893,12 @@ fn gen_safe_write(
     ctx.builder.br_if(cont);
 
     if cfg!(feature = "profiler") {
-        ctx.builder.get_local(&address_local);
+        ctx.builder.get_local(address_local);
         ctx.builder.get_local(&entry_local);
         ctx.builder.call_fn2("report_safe_write_jit_slow");
     }
 
-    ctx.builder.get_local(&address_local);
+    ctx.builder.get_local(address_local);
     match value_local {
         GenSafeWriteValue::I32(local) => ctx.builder.get_local(local),
         GenSafeWriteValue::I64(local) => ctx.builder.get_local_i64(local),
@@ -956,7 +956,7 @@ fn gen_safe_write(
     ctx.builder.get_local(&entry_local);
     ctx.builder.const_i32(!0xFFF);
     ctx.builder.and_i32();
-    ctx.builder.get_local(&address_local);
+    ctx.builder.get_local(address_local);
     ctx.builder.xor_i32();
 
     match value_local {
@@ -1034,7 +1034,7 @@ pub fn gen_safe_read_write(
     ctx.builder.eq_i32();
 
     if bits != BitSize::BYTE {
-        ctx.builder.get_local(&address_local);
+        ctx.builder.get_local(address_local);
         ctx.builder.const_i32(0xFFF);
         ctx.builder.and_i32();
         ctx.builder.const_i32(0x1000 - bits.bytes() as i32);
@@ -1047,12 +1047,12 @@ pub fn gen_safe_read_write(
     ctx.builder.br_if(cont);
 
     if cfg!(feature = "profiler") {
-        ctx.builder.get_local(&address_local);
+        ctx.builder.get_local(address_local);
         ctx.builder.get_local(&entry_local);
         ctx.builder.call_fn2("report_safe_read_write_jit_slow");
     }
 
-    ctx.builder.get_local(&address_local);
+    ctx.builder.get_local(address_local);
 
     // packed lower bits of eip and wasm table index
     ctx.builder.const_i32(
@@ -1100,7 +1100,7 @@ pub fn gen_safe_read_write(
     ctx.builder.get_local(&entry_local);
     ctx.builder.const_i32(!0xFFF);
     ctx.builder.and_i32();
-    ctx.builder.get_local(&address_local);
+    ctx.builder.get_local(address_local);
     ctx.builder.xor_i32();
 
     ctx.builder.free_local(entry_local);
@@ -1139,7 +1139,7 @@ pub fn gen_safe_read_write(
     ctx.builder.eqz_i32();
     ctx.builder.if_void();
     {
-        ctx.builder.get_local(&address_local);
+        ctx.builder.get_local(address_local);
 
         match &value_local {
             GenSafeReadWriteValue::I32(l) => ctx.builder.get_local(l),
@@ -1188,7 +1188,7 @@ pub fn gen_safe_read_write(
                         0
                     },
                 });
-                ctx.builder.get_local(&address_local);
+                ctx.builder.get_local(address_local);
                 ctx.builder.call_fn2("bug_gen_safe_read_write_page_fault");
             }
             ctx.builder.block_end();
@@ -1505,7 +1505,7 @@ pub fn gen_push16(ctx: &mut JitContext, value_local: &WasmLocal) {
         }
 
         let sp_local = ctx.builder.set_new_local();
-        gen_safe_write16(ctx, &sp_local, &value_local);
+        gen_safe_write16(ctx, &sp_local, value_local);
         ctx.builder.free_local(sp_local);
 
         ctx.builder.get_local(&reg_updated_local);
@@ -1514,7 +1514,7 @@ pub fn gen_push16(ctx: &mut JitContext, value_local: &WasmLocal) {
     else {
         // short path: The address written to is equal to ESP/SP minus two
         let reg_updated_local = ctx.builder.tee_new_local();
-        gen_safe_write16(ctx, &reg_updated_local, &value_local);
+        gen_safe_write16(ctx, &reg_updated_local, value_local);
         reg_updated_local
     };
 
@@ -1552,7 +1552,7 @@ pub fn gen_push32(ctx: &mut JitContext, value_local: &WasmLocal) {
 
         let sp_local = ctx.builder.set_new_local();
 
-        gen_safe_write32(ctx, &sp_local, &value_local);
+        gen_safe_write32(ctx, &sp_local, value_local);
         ctx.builder.free_local(sp_local);
 
         ctx.builder.get_local(&new_sp_local);
@@ -1561,7 +1561,7 @@ pub fn gen_push32(ctx: &mut JitContext, value_local: &WasmLocal) {
     else {
         // short path: The address written to is equal to ESP/SP minus four
         let new_sp_local = ctx.builder.tee_new_local();
-        gen_safe_write32(ctx, &new_sp_local, &value_local);
+        gen_safe_write32(ctx, &new_sp_local, value_local);
         new_sp_local
     };
 
@@ -1640,13 +1640,13 @@ pub fn gen_get_real_eip(ctx: &mut JitContext) {
 
 pub fn gen_set_last_op1(builder: &mut WasmBuilder, source: &WasmLocal) {
     builder.const_i32(global_pointers::last_op1 as i32);
-    builder.get_local(&source);
+    builder.get_local(source);
     builder.store_aligned_i32(0);
 }
 
 pub fn gen_set_last_result(builder: &mut WasmBuilder, source: &WasmLocal) {
     builder.const_i32(global_pointers::last_result as i32);
-    builder.get_local(&source);
+    builder.get_local(source);
     builder.store_aligned_i32(0);
 }
 
