@@ -5,7 +5,6 @@ import {
     FW_CFG_RAM_SIZE, FW_CFG_NB_CPUS, FW_CFG_MAX_CPUS, FW_CFG_BOOT_MENU,
     FW_CFG_NUMA, FW_CFG_FILE_DIR, FW_CFG_FILE_START,
     FW_CFG_CUSTOM_START, FLAGS_DEFAULT,
-    MMAP_BLOCK_BITS, MMAP_BLOCK_SIZE, MMAP_MAX,
     REG_ESP, REG_EBP, REG_ESI, REG_EAX, REG_EBX, REG_ECX, REG_EDX, REG_EDI,
     REG_CS, REG_DS, REG_ES, REG_FS, REG_GS, REG_SS, CR0_PG, CR4_PAE, REG_LDTR,
     FLAG_VM, FLAG_INTERRUPT, FLAG_CARRY, FLAG_ADJUST, FLAG_ZERO, FLAG_SIGN, FLAG_TRAP,
@@ -154,12 +153,6 @@ export function CPU(bus, wm, stop_idling)
     // configured when the emulator starts (changes bios initialisation)
     this.acpi_enabled = view(Uint8Array, memory, 552, 1);
 
-    // managed in io.js
-    /** @const */ this.memory_map_read8 = [];
-    /** @const */ this.memory_map_write8 = [];
-    /** @const */ this.memory_map_read32 = [];
-    /** @const */ this.memory_map_write32 = [];
-
     /**
      * @const
      * @type {{main: ArrayBuffer, vga: ArrayBuffer}}
@@ -232,64 +225,16 @@ export function CPU(bus, wm, stop_idling)
     //Object.seal(this);
 }
 
-CPU.prototype.mmap_read8 = function(addr)
+CPU.prototype.vga_memory_read8 = function(addr)
 {
-    const value = this.memory_map_read8[addr >>> MMAP_BLOCK_BITS](addr);
+    const value = this.devices.vga.vga_memory_read(addr);
     dbg_assert(value >= 0 && value <= 0xFF);
     return value;
 };
 
-CPU.prototype.mmap_write8 = function(addr, value)
+CPU.prototype.vga_memory_write8 = function(addr, value)
 {
-    dbg_assert(value >= 0 && value <= 0xFF);
-    this.memory_map_write8[addr >>> MMAP_BLOCK_BITS](addr, value);
-};
-
-CPU.prototype.mmap_write16 = function(addr, value)
-{
-    var fn = this.memory_map_write8[addr >>> MMAP_BLOCK_BITS];
-
-    dbg_assert(value >= 0 && value <= 0xFFFF);
-    fn(addr, value & 0xFF);
-    fn(addr + 1 | 0, value >> 8);
-};
-
-CPU.prototype.mmap_read32 = function(addr)
-{
-    var aligned_addr = addr >>> MMAP_BLOCK_BITS;
-
-    return this.memory_map_read32[aligned_addr](addr);
-};
-
-CPU.prototype.mmap_write32 = function(addr, value)
-{
-    var aligned_addr = addr >>> MMAP_BLOCK_BITS;
-
-    this.memory_map_write32[aligned_addr](addr, value);
-};
-
-CPU.prototype.mmap_write64 = function(addr, value0, value1)
-{
-    var aligned_addr = addr >>> MMAP_BLOCK_BITS;
-    // This should hold since writes across pages are split up
-    dbg_assert(aligned_addr === (addr + 7) >>> MMAP_BLOCK_BITS);
-
-    var write_func32 = this.memory_map_write32[aligned_addr];
-    write_func32(addr, value0);
-    write_func32(addr + 4, value1);
-};
-
-CPU.prototype.mmap_write128 = function(addr, value0, value1, value2, value3)
-{
-    var aligned_addr = addr >>> MMAP_BLOCK_BITS;
-    // This should hold since writes across pages are split up
-    dbg_assert(aligned_addr === (addr + 12) >>> MMAP_BLOCK_BITS);
-
-    var write_func32 = this.memory_map_write32[aligned_addr];
-    write_func32(addr, value0);
-    write_func32(addr + 4, value1);
-    write_func32(addr + 8, value2);
-    write_func32(addr + 12, value3);
+    this.devices.vga.vga_memory_write(addr, value);
 };
 
 /**
@@ -413,6 +358,7 @@ CPU.prototype.wasm_patch = function()
     this.allocate_memory = get_import("allocate_memory");
     this.zero_memory = get_import("zero_memory");
     this.is_memory_zeroed = get_import("is_memory_zeroed");
+    this.allocate_vga_option_rom = get_import("allocate_vga_option_rom");
 
     this.svga_allocate_memory = get_import("svga_allocate_memory");
     this.svga_allocate_dest_buffer = get_import("svga_allocate_dest_buffer");
@@ -971,6 +917,8 @@ CPU.prototype.reset_memory = function()
 
 CPU.prototype.create_memory = function(size, minimum_size)
 {
+    const ALIGNMENT = 128 * 1024;
+
     if(size < minimum_size)
     {
         size = minimum_size;
@@ -978,13 +926,13 @@ CPU.prototype.create_memory = function(size, minimum_size)
     }
     else if((size | 0) < 0)
     {
-        size = Math.pow(2, 31) - MMAP_BLOCK_SIZE;
+        size = Math.pow(2, 31) - ALIGNMENT;
         dbg_log("Rounding memory size down to " + size, LOG_CPU);
     }
 
-    size = ((size - 1) | (MMAP_BLOCK_SIZE - 1)) + 1 | 0;
+    size = ((size - 1) | (ALIGNMENT - 1)) + 1 | 0;
     dbg_assert((size | 0) > 0);
-    dbg_assert((size & MMAP_BLOCK_SIZE - 1) === 0);
+    dbg_assert((size & ALIGNMENT - 1) === 0);
 
     console.assert(this.memory_size[0] === 0, "Expected uninitialised memory");
 
@@ -1389,29 +1337,21 @@ CPU.prototype.load_multiboot_option_rom = function(buffer, initrd, cmdline)
 
                 // Create a memory map for the multiboot kernel
                 // does not exclude traditional bios exclusions
-                let start = 0;
-                let was_memory = false;
-                for(let addr = 0; addr < MMAP_MAX; addr += MMAP_BLOCK_SIZE)
+                const memory_ranges = [
+                    [0, 0xA0000],
+                    [0xC0000, cpu.memory_size[0]],
+                ];
+                for(const [start, end] of memory_ranges)
                 {
-                    if(was_memory && cpu.memory_map_read8[addr >>> MMAP_BLOCK_BITS] !== undefined)
-                    {
-                        cpu.write32(multiboot_data, 20); // size
-                        cpu.write32(multiboot_data + 4, start); //addr (64-bit)
-                        cpu.write32(multiboot_data + 8, 0);
-                        cpu.write32(multiboot_data + 12, addr - start); // len (64-bit)
-                        cpu.write32(multiboot_data + 16, 0);
-                        cpu.write32(multiboot_data + 20, 1); // type (MULTIBOOT_MEMORY_AVAILABLE)
-                        multiboot_data += 24;
-                        multiboot_mmap_count += 24;
-                        was_memory = false;
-                    }
-                    else if(!was_memory && cpu.memory_map_read8[addr >>> MMAP_BLOCK_BITS] === undefined)
-                    {
-                        start = addr;
-                        was_memory = true;
-                    }
+                    cpu.write32(multiboot_data, 20); // size
+                    cpu.write32(multiboot_data + 4, start); //addr (64-bit)
+                    cpu.write32(multiboot_data + 8, 0);
+                    cpu.write32(multiboot_data + 12, end - start); // len (64-bit)
+                    cpu.write32(multiboot_data + 16, 0);
+                    cpu.write32(multiboot_data + 20, 1); // type (MULTIBOOT_MEMORY_AVAILABLE)
+                    multiboot_data += 24;
+                    multiboot_mmap_count += 24;
                 }
-                dbg_assert (!was_memory, "top of 4GB shouldn't have memory");
                 cpu.write32(multiboot_info_addr + 44, multiboot_mmap_count);
             }
 
@@ -1728,41 +1668,13 @@ CPU.prototype.load_bios = function()
         this.write_blob(vga_bios8, 0xC0000);
 
         // newer versions of seabios (needs to match pci rom address, see vga.js)
-        this.io.mmap_register(0xFEB00000, 0x100000,
-            function(addr)
-            {
-                addr = (addr - 0xFEB00000) | 0;
-                if(addr < vga_bios8.length)
-                {
-                    return vga_bios8[addr];
-                }
-                else
-                {
-                    return 0;
-                }
-            },
-            function(addr, value)
-            {
-                dbg_assert(false, "Unexpected write to VGA rom");
-            });
+        const option_rom_offset = this.allocate_vga_option_rom(vga_bios8.length) >>> 0;
+        new Uint8Array(this.wasm_memory.buffer, option_rom_offset, vga_bios8.length).set(vga_bios8);
     }
     else
     {
         dbg_log("Warning: No VGA BIOS");
     }
-
-    // seabios expects the bios to be mapped to 0xFFF00000 also
-    this.io.mmap_register(0xFFF00000, 0x100000,
-        function(addr)
-        {
-            addr &= 0xFFFFF;
-            return this.mem8[addr];
-        }.bind(this),
-        function(addr, value)
-        {
-            addr &= 0xFFFFF;
-            this.mem8[addr] = value;
-        }.bind(this));
 };
 
 CPU.prototype.codegen_finalize = function(wasm_table_index, start, state_flags, ptr, len)

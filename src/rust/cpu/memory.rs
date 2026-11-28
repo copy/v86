@@ -1,14 +1,8 @@
 mod ext {
     #[link(wasm_import_module = "env")]
     extern "C" {
-        pub fn mmap_read8(addr: u32) -> i32;
-        pub fn mmap_read32(addr: u32) -> i32;
-
-        pub fn mmap_write8(addr: u32, value: i32);
-        pub fn mmap_write16(addr: u32, value: i32);
-        pub fn mmap_write32(addr: u32, value: i32);
-        pub fn mmap_write64(addr: u32, v0: i32, v1: i32);
-        pub fn mmap_write128(addr: u32, v0: i32, v1: i32, v2: i32, v3: i32);
+        pub fn vga_memory_read8(addr: u32) -> i32;
+        pub fn vga_memory_write8(addr: u32, value: i32);
     }
 }
 
@@ -48,6 +42,18 @@ pub unsafe fn zero_memory(addr: u32, size: u32) {
     ptr::write_bytes(mem8.offset(addr as isize), 0, size as usize);
 }
 
+#[no_mangle]
+pub unsafe fn is_memory_zeroed(addr: u32, length: u32) -> bool {
+    dbg_assert!(addr % 8 == 0);
+    dbg_assert!(length % 8 == 0);
+    for i in (addr..addr + length).step_by(8) {
+        if *(mem8.offset(i as isize) as *const i64) != 0 {
+            return false;
+        }
+    }
+    return true;
+}
+
 #[allow(non_upper_case_globals)]
 pub static mut vga_mem8: *mut u8 = ptr::null_mut();
 #[allow(non_upper_case_globals)]
@@ -72,9 +78,38 @@ pub fn svga_allocate_memory(size: u32) -> u32 {
     ptr as u32
 }
 
+// newer versions of seabios load the vga bios from the pci rom address (see vga.js)
+#[allow(non_upper_case_globals)]
+static mut vga_option_rom: *mut u8 = ptr::null_mut();
+#[allow(non_upper_case_globals)]
+static mut vga_option_rom_size: u32 = 0;
+
+#[no_mangle]
+pub unsafe fn allocate_vga_option_rom(size: u32) -> u32 {
+    dbg_assert!(size <= VGA_OPTION_ROM_MAPPED_SIZE);
+    if !vga_option_rom.is_null() {
+        let layout = alloc::Layout::from_size_align(vga_option_rom_size as usize, 1).unwrap();
+        alloc::dealloc(vga_option_rom, layout);
+        vga_option_rom = ptr::null_mut();
+        vga_option_rom_size = 0;
+    }
+    if size != 0 {
+        let layout = alloc::Layout::from_size_align(size as usize, 1).unwrap();
+        vga_option_rom = alloc::alloc(layout);
+        vga_option_rom_size = size;
+    }
+    vga_option_rom as u32
+}
+
 #[no_mangle]
 pub fn in_mapped_range(addr: u32) -> bool {
     return addr >= 0xA0000 && addr < 0xC0000 || addr >= unsafe { *memory_size };
+}
+
+const VGA_MEMORY_ADDRESS: u32 = 0xA0000;
+const VGA_MEMORY_SIZE: u32 = 0x20000;
+fn in_vga_memory(addr: u32) -> bool {
+    addr >= VGA_MEMORY_ADDRESS && addr < VGA_MEMORY_ADDRESS + VGA_MEMORY_SIZE
 }
 
 pub const VGA_LFB_ADDRESS: u32 = 0xE0000000;
@@ -82,33 +117,34 @@ pub fn in_svga_lfb(addr: u32) -> bool {
     addr >= VGA_LFB_ADDRESS && addr <= unsafe { VGA_LFB_ADDRESS + (vga_memory_size - 1) }
 }
 
-fn in_apic_mmio_range(addr: u32) -> bool {
-    addr >= APIC_MEM_ADDRESS && addr < APIC_MEM_ADDRESS + APIC_MEM_SIZE
+const VGA_OPTION_ROM_ADDRESS: u32 = 0xFEB00000;
+const VGA_OPTION_ROM_MAPPED_SIZE: u32 = 0x100000;
+fn in_vga_option_rom(addr: u32) -> bool {
+    addr >= VGA_OPTION_ROM_ADDRESS && addr < VGA_OPTION_ROM_ADDRESS + VGA_OPTION_ROM_MAPPED_SIZE
 }
 
 fn in_ioapic_mmio_range(addr: u32) -> bool {
     addr >= IOAPIC_MEM_ADDRESS && addr < IOAPIC_MEM_ADDRESS + IOAPIC_MEM_SIZE
 }
 
+fn in_apic_mmio_range(addr: u32) -> bool {
+    addr >= APIC_MEM_ADDRESS && addr < APIC_MEM_ADDRESS + APIC_MEM_SIZE
+}
+
 pub fn in_apic_or_ioapic_mmio_range(addr: u32) -> bool {
     in_apic_mmio_range(addr) || in_ioapic_mmio_range(addr)
 }
 
+// seabios expects the bios to be mapped to 0xFFF00000 also
+const BIOS_HIGH_ALIAS_ADDRESS: u32 = 0xFFF00000;
+fn in_bios_high_alias(addr: u32) -> bool { addr >= BIOS_HIGH_ALIAS_ADDRESS }
+
+const LOG_UNMAPPED_ACCESS: bool = true;
+
 #[no_mangle]
 pub fn read8(addr: u32) -> i32 {
     if in_mapped_range(addr) {
-        if in_svga_lfb(addr) {
-            unsafe { *vga_mem8.offset((addr - VGA_LFB_ADDRESS) as isize) as i32 }
-        }
-        else if in_apic_mmio_range(addr) {
-            apic::read32((addr - APIC_MEM_ADDRESS) & !3) as i32 >> 8 * (addr & 3) & 0xFF
-        }
-        else if in_ioapic_mmio_range(addr) {
-            ioapic::read32((addr - IOAPIC_MEM_ADDRESS) & !3) as i32 >> 8 * (addr & 3) & 0xFF
-        }
-        else {
-            unsafe { ext::mmap_read8(addr) }
-        }
+        mmap_read8(addr)
     }
     else {
         read8_no_mmap_check(addr)
@@ -119,15 +155,7 @@ pub fn read8_no_mmap_check(addr: u32) -> i32 { unsafe { *mem8.offset(addr as isi
 #[no_mangle]
 pub fn read16(addr: u32) -> i32 {
     if in_mapped_range(addr) {
-        if in_svga_lfb(addr) {
-            unsafe {
-                ptr::read_unaligned(vga_mem8.offset((addr - VGA_LFB_ADDRESS) as isize) as *const u16)
-                    as i32
-            }
-        }
-        else {
-            read8(addr) | read8(addr + 1) << 8
-        }
+        mmap_read16(addr)
     }
     else {
         read16_no_mmap_check(addr)
@@ -140,20 +168,7 @@ pub fn read16_no_mmap_check(addr: u32) -> i32 {
 #[no_mangle]
 pub fn read32s(addr: u32) -> i32 {
     if in_mapped_range(addr) {
-        if in_svga_lfb(addr) {
-            unsafe {
-                ptr::read_unaligned(vga_mem8.offset((addr - VGA_LFB_ADDRESS) as isize) as *const i32)
-            } // XXX
-        }
-        else if in_apic_mmio_range(addr) {
-            apic::read32(addr - APIC_MEM_ADDRESS) as i32
-        }
-        else if in_ioapic_mmio_range(addr) {
-            ioapic::read32(addr - IOAPIC_MEM_ADDRESS) as i32
-        }
-        else {
-            unsafe { ext::mmap_read32(addr) }
-        }
+        mmap_read32(addr)
     }
     else {
         read32_no_mmap_check(addr)
@@ -208,7 +223,6 @@ pub unsafe fn write8(addr: u32, value: i32) {
         write8_no_mmap_or_dirty_check(addr, value);
     };
 }
-
 pub unsafe fn write8_no_mmap_or_dirty_check(addr: u32, value: i32) {
     *mem8.offset(addr as isize) = value as u8
 }
@@ -237,7 +251,6 @@ pub unsafe fn write32(addr: u32, value: i32) {
         write32_no_mmap_or_dirty_check(addr, value);
     }
 }
-
 pub unsafe fn write32_no_mmap_or_dirty_check(addr: u32, value: i32) {
     ptr::write_unaligned(mem8.offset(addr as isize) as *mut i32, value)
 }
@@ -276,15 +289,102 @@ pub unsafe fn memcpy_into_svga_lfb(src_addr: u32, dst_addr: u32, count: u32) {
     )
 }
 
+#[inline(never)]
+fn mmap_read8(addr: u32) -> i32 {
+    if in_svga_lfb(addr) {
+        unsafe { *vga_mem8.offset((addr - VGA_LFB_ADDRESS) as isize) as i32 }
+    }
+    else if in_vga_memory(addr) {
+        unsafe { ext::vga_memory_read8(addr) }
+    }
+    else if in_apic_mmio_range(addr) {
+        apic::read32((addr - APIC_MEM_ADDRESS) & !3) as i32 >> 8 * (addr & 3) & 0xFF
+    }
+    else if in_ioapic_mmio_range(addr) {
+        ioapic::read32((addr - IOAPIC_MEM_ADDRESS) & !3) as i32 >> 8 * (addr & 3) & 0xFF
+    }
+    else if in_vga_option_rom(addr) {
+        let offset = addr - VGA_OPTION_ROM_ADDRESS;
+        if offset < unsafe { vga_option_rom_size } {
+            unsafe { *vga_option_rom.offset(offset as isize) as i32 }
+        }
+        else {
+            0
+        }
+    }
+    else if in_bios_high_alias(addr) {
+        read8_no_mmap_check(addr & 0xFFFFF)
+    }
+    else {
+        if LOG_UNMAPPED_ACCESS {
+            dbg_log!("Read from unmapped memory space, addr={:x}", addr);
+        }
+        0xFF
+    }
+}
+
+#[inline(never)]
+fn mmap_read16(addr: u32) -> i32 {
+    if in_svga_lfb(addr) {
+        unsafe {
+            ptr::read_unaligned(vga_mem8.offset((addr - VGA_LFB_ADDRESS) as isize) as *const u16)
+                as i32
+        }
+    }
+    else {
+        mmap_read8(addr) | mmap_read8(addr + 1) << 8
+    }
+}
+
+#[inline(never)]
+fn mmap_read32(addr: u32) -> i32 {
+    if in_svga_lfb(addr) {
+        unsafe {
+            ptr::read_unaligned(vga_mem8.offset((addr - VGA_LFB_ADDRESS) as isize) as *const i32)
+        }
+    }
+    else if in_apic_mmio_range(addr) {
+        apic::read32(addr - APIC_MEM_ADDRESS) as i32
+    }
+    else if in_ioapic_mmio_range(addr) {
+        ioapic::read32(addr - IOAPIC_MEM_ADDRESS) as i32
+    }
+    else {
+        mmap_read8(addr)
+            | mmap_read8(addr + 1) << 8
+            | mmap_read8(addr + 2) << 16
+            | mmap_read8(addr + 3) << 24
+    }
+}
+
+#[inline(never)]
 pub unsafe fn mmap_write8(addr: u32, value: i32) {
+    dbg_assert!(value >= 0 && value <= 0xFF);
     if in_svga_lfb(addr) {
         vga::mark_dirty(addr);
         *vga_mem8.offset((addr - VGA_LFB_ADDRESS) as isize) = value as u8
     }
+    else if in_vga_memory(addr) {
+        ext::vga_memory_write8(addr, value)
+    }
+    else if in_vga_option_rom(addr) {
+        dbg_assert!(false, "Unexpected write to VGA rom");
+    }
+    else if in_bios_high_alias(addr) {
+        write8_no_mmap_or_dirty_check(addr & 0xFFFFF, value)
+    }
     else {
-        ext::mmap_write8(addr, value)
+        if LOG_UNMAPPED_ACCESS {
+            dbg_log!(
+                "Write to unmapped memory space, addr={:x} value={:x}",
+                addr,
+                value
+            );
+        }
     }
 }
+
+#[inline(never)]
 pub unsafe fn mmap_write16(addr: u32, value: i32) {
     if in_svga_lfb(addr) {
         vga::mark_dirty(addr);
@@ -294,9 +394,12 @@ pub unsafe fn mmap_write16(addr: u32, value: i32) {
         )
     }
     else {
-        ext::mmap_write16(addr, value)
+        mmap_write8(addr, value & 0xFF);
+        mmap_write8(addr + 1, value >> 8 & 0xFF);
     }
 }
+
+#[inline(never)]
 pub unsafe fn mmap_write32(addr: u32, value: i32) {
     if in_svga_lfb(addr) {
         vga::mark_dirty(addr);
@@ -314,9 +417,14 @@ pub unsafe fn mmap_write32(addr: u32, value: i32) {
         handle_irqs_not_in_jit()
     }
     else {
-        ext::mmap_write32(addr, value)
+        mmap_write8(addr, value & 0xFF);
+        mmap_write8(addr + 1, value >> 8 & 0xFF);
+        mmap_write8(addr + 2, value >> 16 & 0xFF);
+        mmap_write8(addr + 3, value >> 24 & 0xFF);
     }
 }
+
+#[inline(never)]
 pub unsafe fn mmap_write64(addr: u32, value: u64) {
     if in_svga_lfb(addr) {
         vga::mark_dirty(addr);
@@ -326,9 +434,12 @@ pub unsafe fn mmap_write64(addr: u32, value: u64) {
         )
     }
     else {
-        ext::mmap_write64(addr, value as i32, (value >> 32) as i32)
+        mmap_write32(addr, value as i32);
+        mmap_write32(addr + 4, (value >> 32) as i32);
     }
 }
+
+#[inline(never)]
 pub unsafe fn mmap_write128(addr: u32, v0: u64, v1: u64) {
     if in_svga_lfb(addr) {
         vga::mark_dirty(addr);
@@ -342,24 +453,7 @@ pub unsafe fn mmap_write128(addr: u32, v0: u64, v1: u64) {
         )
     }
     else {
-        ext::mmap_write128(
-            addr,
-            v0 as i32,
-            (v0 >> 32) as i32,
-            v1 as i32,
-            (v1 >> 32) as i32,
-        )
+        mmap_write64(addr, v0);
+        mmap_write64(addr + 8, v1);
     }
-}
-
-#[no_mangle]
-pub unsafe fn is_memory_zeroed(addr: u32, length: u32) -> bool {
-    dbg_assert!(addr % 8 == 0);
-    dbg_assert!(length % 8 == 0);
-    for i in (addr..addr + length).step_by(8) {
-        if *(mem8.offset(i as isize) as *const i64) != 0 {
-            return false;
-        }
-    }
-    return true;
 }

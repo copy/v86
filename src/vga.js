@@ -387,11 +387,6 @@ export function VGAScreen(cpu, bus, screen, vga_memory_size)
     this.plane3 = new Uint8Array(this.vga_memory.buffer, 3 * VGA_BANK_SIZE, VGA_BANK_SIZE);
     this.pixel_buffer = new Uint8Array(VGA_PIXEL_BUFFER_SIZE);
 
-    io.mmap_register(0xA0000, 0x20000,
-        addr => this.vga_memory_read(addr),
-        (addr, value) => this.vga_memory_write(addr, value),
-    );
-
     cpu.devices.pci.register_device(this);
 }
 

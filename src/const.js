@@ -102,12 +102,6 @@ export const
 
     REG_LDTR = 7; // local descriptor table register
 
-export const
-    // The minimum number of bytes that can be memory-mapped by one device.
-    MMAP_BLOCK_BITS = 17,
-    MMAP_BLOCK_SIZE = 1 << MMAP_BLOCK_BITS,
-    MMAP_MAX = 0x100000000;
-
 export const CR0_PG = 1 << 31;
 export const CR4_PAE = 1 << 5;
 
