@@ -78,6 +78,21 @@ pub fn svga_allocate_memory(size: u32) -> u32 {
     ptr as u32
 }
 
+unsafe fn reallocate_rom(rom: &mut *mut u8, rom_size: &mut u32, size: u32) -> u32 {
+    if !rom.is_null() {
+        let layout = alloc::Layout::from_size_align(*rom_size as usize, 1).unwrap();
+        alloc::dealloc(*rom, layout);
+        *rom = ptr::null_mut();
+        *rom_size = 0;
+    }
+    if size != 0 {
+        let layout = alloc::Layout::from_size_align(size as usize, 1).unwrap();
+        *rom = alloc::alloc(layout);
+        *rom_size = size;
+    }
+    *rom as u32
+}
+
 // newer versions of seabios load the vga bios from the pci rom address (see vga.js)
 #[allow(non_upper_case_globals)]
 static mut vga_option_rom: *mut u8 = ptr::null_mut();
@@ -87,18 +102,26 @@ static mut vga_option_rom_size: u32 = 0;
 #[no_mangle]
 pub unsafe fn allocate_vga_option_rom(size: u32) -> u32 {
     dbg_assert!(size <= VGA_OPTION_ROM_MAPPED_SIZE);
-    if !vga_option_rom.is_null() {
-        let layout = alloc::Layout::from_size_align(vga_option_rom_size as usize, 1).unwrap();
-        alloc::dealloc(vga_option_rom, layout);
-        vga_option_rom = ptr::null_mut();
-        vga_option_rom_size = 0;
-    }
-    if size != 0 {
-        let layout = alloc::Layout::from_size_align(size as usize, 1).unwrap();
-        vga_option_rom = alloc::alloc(layout);
-        vga_option_rom_size = size;
-    }
-    vga_option_rom as u32
+    reallocate_rom(
+        &mut *ptr::addr_of_mut!(vga_option_rom),
+        &mut *ptr::addr_of_mut!(vga_option_rom_size),
+        size,
+    )
+}
+
+#[allow(non_upper_case_globals)]
+static mut bios_rom: *mut u8 = ptr::null_mut();
+#[allow(non_upper_case_globals)]
+static mut bios_rom_size: u32 = 0;
+
+#[no_mangle]
+pub unsafe fn allocate_bios_rom(size: u32) -> u32 {
+    dbg_assert!(size <= BIOS_HIGH_ALIAS_SIZE);
+    reallocate_rom(
+        &mut *ptr::addr_of_mut!(bios_rom),
+        &mut *ptr::addr_of_mut!(bios_rom_size),
+        size,
+    )
 }
 
 #[no_mangle]
@@ -137,6 +160,7 @@ pub fn in_apic_or_ioapic_mmio_range(addr: u32) -> bool {
 
 // seabios expects the bios to be mapped to 0xFFF00000 also
 const BIOS_HIGH_ALIAS_ADDRESS: u32 = 0xFFF00000;
+const BIOS_HIGH_ALIAS_SIZE: u32 = 0x100000;
 fn in_bios_high_alias(addr: u32) -> bool { addr >= BIOS_HIGH_ALIAS_ADDRESS }
 
 const LOG_UNMAPPED_ACCESS: bool = true;
@@ -313,7 +337,15 @@ fn mmap_read8(addr: u32) -> i32 {
         }
     }
     else if in_bios_high_alias(addr) {
-        read8_no_mmap_check(addr & 0xFFFFF)
+        let size = unsafe { bios_rom_size };
+        let start = size.wrapping_neg();
+        let offset = addr.wrapping_sub(start);
+        if offset < size {
+            unsafe { *bios_rom.offset(offset as isize) as i32 }
+        }
+        else {
+            0xFF
+        }
     }
     else {
         if LOG_UNMAPPED_ACCESS {
@@ -371,7 +403,13 @@ pub unsafe fn mmap_write8(addr: u32, value: i32) {
         dbg_assert!(false, "Unexpected write to VGA rom");
     }
     else if in_bios_high_alias(addr) {
-        write8_no_mmap_or_dirty_check(addr & 0xFFFFF, value)
+        if LOG_UNMAPPED_ACCESS {
+            dbg_log!(
+                "Write to bios flash ignored, addr={:x} value={:x}",
+                addr,
+                value
+            );
+        }
     }
     else {
         if LOG_UNMAPPED_ACCESS {
