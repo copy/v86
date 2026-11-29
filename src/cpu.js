@@ -359,6 +359,7 @@ CPU.prototype.wasm_patch = function()
     this.zero_memory = get_import("zero_memory");
     this.is_memory_zeroed = get_import("is_memory_zeroed");
     this.allocate_vga_option_rom = get_import("allocate_vga_option_rom");
+    this.allocate_bios_rom = get_import("allocate_bios_rom");
 
     this.svga_allocate_memory = get_import("svga_allocate_memory");
     this.svga_allocate_dest_buffer = get_import("svga_allocate_dest_buffer");
@@ -521,6 +522,9 @@ CPU.prototype.get_state = function()
     state[92] = this.efer;
     state[93] = this.pat;
     state[94] = this.apic_enabled[0];
+
+    if(this.bios.main) state[95] = new Uint8Array(this.bios.main);
+    if(this.bios.vga) state[96] = new Uint8Array(this.bios.vga);
 
     return state;
 };
@@ -721,6 +725,10 @@ CPU.prototype.set_state = function(state)
     const bitmap = new Bitmap(state[78].buffer);
     const packed_memory = state[77];
     this.unpack_memory(bitmap, packed_memory);
+
+    if(state[95]) this.bios.main = state[95].buffer;
+    if(state[96]) this.bios.vga = state[96].buffer;
+    this.load_bios_roms();
 
     this.update_state_flags();
 
@@ -1666,14 +1674,30 @@ CPU.prototype.load_bios = function()
 
         // older versions of seabios
         this.write_blob(vga_bios8, 0xC0000);
-
-        // newer versions of seabios (needs to match pci rom address, see vga.js)
-        const option_rom_offset = this.allocate_vga_option_rom(vga_bios8.length) >>> 0;
-        new Uint8Array(this.wasm_memory.buffer, option_rom_offset, vga_bios8.length).set(vga_bios8);
     }
     else
     {
         dbg_log("Warning: No VGA BIOS");
+    }
+
+    this.load_bios_roms();
+};
+
+CPU.prototype.load_bios_roms = function()
+{
+    const bios = this.bios.main;
+    const vga_bios = this.bios.vga;
+
+    const bios_rom_offset = this.allocate_bios_rom(bios ? bios.byteLength : 0) >>> 0;
+    if(bios)
+    {
+        new Uint8Array(this.wasm_memory.buffer, bios_rom_offset, bios.byteLength).set(new Uint8Array(bios));
+    }
+
+    const option_rom_offset = this.allocate_vga_option_rom(vga_bios ? vga_bios.byteLength : 0) >>> 0;
+    if(vga_bios)
+    {
+        new Uint8Array(this.wasm_memory.buffer, option_rom_offset, vga_bios.byteLength).set(new Uint8Array(vga_bios));
     }
 };
 
