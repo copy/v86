@@ -67,7 +67,7 @@ pub fn svga_allocate_memory(size: u32) -> u32 {
     let layout = alloc::Layout::from_size_align(size as usize, 0x1000).unwrap();
     let ptr = unsafe { alloc::alloc(layout) };
     dbg_assert!(
-        size & (1 << 12 << 6) == 0,
+        size.is_multiple_of(1 << 12 << 6),
         "size not aligned to dirty_bitmap"
     );
     unsafe {
