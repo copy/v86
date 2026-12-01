@@ -110,6 +110,20 @@ if(isMainThread)
             },
         },
         {
+            name: "ntpdate -q",
+            timeout: 15,
+            start: () =>
+            {
+                emulator.serial0_send("ntpdate -qv 192.168.87.1\n");
+                emulator.serial0_send("echo -e done\\\\tntp\n");
+            },
+            end_trigger: "done\tntp",
+            end: (capture) =>
+            {
+                assert(/step time server/.test(capture), "got ntp response");
+            },
+        },
+        {
             name: "Accept incoming connection",
             timeout: 60,
             allow_failure: true,
