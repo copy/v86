@@ -410,6 +410,10 @@ function handle_fake_ntp(packet, adapter) {
     reply.ntp = Object.assign({}, packet.ntp);
     reply.ntp.flags = flags;
     reply.ntp.poll = 10;
+    reply.ntp.ref_id = iptolong(packet.ipv4.dest);
+    reply.ntp.ref_ts_i = now_n / 1000;
+    reply.ntp.ref_ts_f = now_n_f;
+
     reply.ntp.ori_ts_i = packet.ntp.trans_ts_i;
     reply.ntp.ori_ts_f = packet.ntp.trans_ts_f;
 
