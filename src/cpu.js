@@ -216,6 +216,7 @@ export function CPU(bus, wm, stop_idling)
     this.fw_value = [];
     this.fw_pointer = 0;
     this.option_roms = [];
+    this.reload_kernel = () => {};
 
     this.io = undefined;
 
@@ -960,6 +961,7 @@ CPU.prototype.reboot_internal = function()
     }
 
     this.load_bios();
+    this.reload_kernel();
 };
 
 CPU.prototype.reset_memory = function()
@@ -1025,7 +1027,8 @@ CPU.prototype.init = function(settings, device_bus)
 
     if(settings.bzimage)
     {
-        const option_rom = load_kernel(this.mem8, settings.bzimage, settings.initrd, settings.cmdline || "");
+        this.reload_kernel = () => load_kernel(this.mem8, settings.bzimage, settings.initrd, settings.cmdline || "");
+        const option_rom = this.reload_kernel();
 
         if(option_rom)
         {
