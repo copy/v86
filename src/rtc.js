@@ -162,8 +162,12 @@ RTC.prototype.timer = function(time, legacy_mode)
     }
     else if(this.next_interrupt_alarm && this.next_interrupt_alarm < time)
     {
-        this.cpu.device_raise_irq(8);
-        this.cmos_c |= 1 << 5 | 1 << 7;
+        if(this.cmos_b & 0x20)
+        {
+            this.cpu.device_raise_irq(8);
+            this.cmos_c |= 1 << 7;
+        }
+        this.cmos_c |= 1 << 5;
 
         this.next_interrupt_alarm = 0;
     }
