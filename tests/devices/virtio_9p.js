@@ -82,6 +82,21 @@ const tests =
         },
     },
     {
+        name: "Read Empty",
+        timeout: 60,
+        start: () =>
+        {
+            emulator.serial0_send("touch /mnt/read-empty; echo done-read-empty\n");
+        },
+        end_trigger: "done-read-empty",
+        end: async (capture, done) =>
+        {
+            const data = await emulator.read_file("read-empty");
+            assert_equal(data.length, 0);
+            done();
+        },
+    },
+    {
         name: "Read Async",
         use_fsjson: true,
         timeout: 60,
