@@ -1155,7 +1155,7 @@ V86.prototype.screen_go_fullscreen = function()
     }
 
     // bracket notation because otherwise they get renamed by closure compiler
-    var fn = elem["requestFullScreen"] ||
+    var fn = elem["requestFullscreen"] ||
             elem["webkitRequestFullscreen"] ||
             elem["mozRequestFullScreen"] ||
             elem["msRequestFullScreen"];
