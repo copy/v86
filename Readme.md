@@ -110,6 +110,7 @@ Here's an overview of the operating systems supported in v86:
 - [SkiftOS](https://skiftos.org/) works.
 
 You can get some information on the disk images here: https://github.com/copy/images.
+For loading raw images in fixed-size chunks on static hosts, see [disk images](docs/disk-images.md).
 
 ## How to build, run and embed?
 
