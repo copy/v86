@@ -78,7 +78,7 @@ filesystem: {
 }
 ```
 
-Simlar to using `handle9p`, this filesystem will not be available in JS and
+Similar to using `handle9p`, this filesystem will not be available in JS and
 will need to be re-mounted after restoring state.
 
 The WS proxy just needs to hand off messages with a connection to a normal 9p
