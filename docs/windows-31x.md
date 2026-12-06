@@ -24,7 +24,7 @@ Once MS-DOS is installed and has rebooted from HD, insert floppy disk image `win
 a:setup
 ```
 
-Follw the instructions, select defaults and swap the floppy images `win311/DISK2.IMG`, ..., `win311/DISK5.IMG` when being asked by the installer.
+Follow the instructions, select defaults and swap the floppy images `win311/DISK2.IMG`, ..., `win311/DISK5.IMG` when being asked by the installer.
 
 Once Win 3.1x is installed, eject the floppy disk image, reboot from HD and stay in the MS-DOS console.
 
@@ -277,7 +277,7 @@ Part of the DOS virtualization tools [VBADOS](https://git.javispedro.com/cgit/vb
 * **[vbados.flp](https://depot.javispedro.com/vbox/vbados/vbados.flp)** [1.40 MB]  
   VBADOS DOS utilities
 
-To install the DOS driver, createa folder `C:\MOUSE` and copy `VBMOUSE.EXE` from `vbados.flp` to `C:\MOUSE`. Open `C:\AUTOEXEC.BAT` and append these two lines (note that Windows 3.1x instantly freezes when using the mouse wheel, so we deactivate it):
+To install the DOS driver, create folder `C:\MOUSE` and copy `VBMOUSE.EXE` from `vbados.flp` to `C:\MOUSE`. Open `C:\AUTOEXEC.BAT` and append these two lines (note that Windows 3.1x instantly freezes when using the mouse wheel, so we deactivate it):
 
 ```
 C:\MOUSE\VBMOUSE.EXE
