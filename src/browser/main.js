@@ -200,6 +200,42 @@ function onload()
             net_device_type: "virtio",
         },
         {
+            id: "nixos",
+            name: "NixOS",
+            memory_size: 512 * 1024 * 1024,
+            vga_memory_size: 8 * 1024 * 1024,
+            state: { url: host + "nixos-state.bin.zst" },
+            filesystem: {
+                baseurl: host + "nixos/",
+            },
+            net_device_type: "virtio",
+            homepage: "https://nixos.org/",
+        },
+        {
+            id: "nixos-boot",
+            name: "NixOS",
+            memory_size: 512 * 1024 * 1024,
+            vga_memory_size: 8 * 1024 * 1024,
+            filesystem: {
+                baseurl: host + "nixos/",
+                basefs: { url: host + "nixos-fs.json" },
+            },
+            cmdline: [
+                "rw apm=off",
+                "root=host9p rootfstype=9p rootflags=trans=virtio,version=9p2000.L,cache=loose",
+                "mitigations=off audit=0",
+                "init_on_free=on",
+                "tsc=reliable",
+                "random.trust_cpu=on",
+                "nowatchdog",
+                "console=tty0 console=ttyS0",
+                "init=/init",
+            ].join(" "),
+            bzimage_initrd_from_filesystem: true,
+            net_device_type: "virtio",
+            homepage: "https://nixos.org/",
+        },
+        {
             id: "copy/skiffos",
             name: "SkiffOS",
             cdrom: {

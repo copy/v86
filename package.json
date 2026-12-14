@@ -16,5 +16,15 @@
   "main": "build/libv86.mjs",
   "types": "v86.d.ts",
   "repository": "github:copy/v86",
-  "type": "module"
+  "type": "module",
+  "scripts": {
+    "build": "make all",
+    "build:debug": "make",
+    "build:nixos": "bash tools/nixos/build.sh",
+    "build:nixos-state": "bun tools/nixos/build-state.js",
+    "serve": "bun tools/serve.js",
+    "dev": "make && bun tools/serve.js",
+    "start": "make all && bun tools/serve.js",
+    "clean": "make clean"
+  }
 }
