@@ -24,7 +24,6 @@ const emulator = new V86({
     autostart: true,
     memory_size: 512 * 1024 * 1024,
     vga_memory_size: 8 * 1024 * 1024,
-    network_relay_url: "<UNUSED>",
     bzimage_initrd_from_filesystem: true,
     cmdline: [
         "rw apm=off",
@@ -41,7 +40,10 @@ const emulator = new V86({
         baseurl: path.join(V86_ROOT, "images/nixos/"),
         basefs: path.join(V86_ROOT, "images/nixos-fs.json"),
     },
-    net_device_type: "virtio",
+    net_device: {
+        type: "virtio",
+        relay_url: "<UNUSED>",
+    },
     screen_dummy: true,
 });
 
