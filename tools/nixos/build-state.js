@@ -15,6 +15,7 @@ console.log("Booting NixOS (i686) to capture pre-booted state snapshot...");
 const boot_start = Date.now();
 let serial_text = "";
 let booted = false;
+let kbd_verified = false;
 
 const emulator = new V86({
     wasm_path: path.join(V86_ROOT, "build/v86.wasm"),
@@ -53,11 +54,20 @@ emulator.add_listener("serial0-output-byte", function(byte)
     if(!booted && serial_text.includes("root@nixos:"))
     {
         booted = true;
-        console.error("\nBooted in %ds — dropping caches before saving state...",
+        console.error("\nBooted in %ds — verifying PS/2 keyboard on tty1...",
             Math.round((Date.now() - boot_start) / 1000));
 
-        // Drop page cache to keep the saved memory state small and consistent with 9pfs
-        emulator.serial0_send("dmesg -n 1; sync; echo 3 > /proc/sys/vm/drop_caches; clear\n");
+        // Verify PS/2 keyboard input works on VGA tty1, then drop caches cleanly
+        setTimeout(function()
+        {
+            emulator.keyboard_send_text("dmesg -n 1; sync; echo 3 > /proc/sys/vm/drop_caches; clear; echo TTY1_READY > /dev/ttyS0\n");
+        }, 2000);
+    }
+
+    if(booted && !kbd_verified && serial_text.includes("TTY1_READY"))
+    {
+        kbd_verified = true;
+        console.error("\nPS/2 keyboard on tty1 verified — saving state...");
 
         setTimeout(async function()
         {
@@ -72,6 +82,6 @@ emulator.add_listener("serial0-output-byte", function(byte)
 
             await emulator.destroy();
             process.exit(0);
-        }, 10 * 1000);
+        }, 3000);
     }
 });

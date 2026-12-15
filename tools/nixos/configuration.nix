@@ -16,13 +16,18 @@
     "9p"
     "9pnet"
     "9pnet_virtio"
-  ];
-  boot.initrd.availableKernelModules = [
     "i8042"
     "atkbd"
+  ];
+  boot.initrd.availableKernelModules = [
     "serio_raw"
   ];
+  # Explicitly load PS/2 input drivers (i8042 is a module and won't auto-probe without ACPI)
   boot.kernelModules = [
+    "i8042"
+    "atkbd"
+    "psmouse"
+    "evdev"
     "virtio_net"
     "ne2k-pci"
   ];

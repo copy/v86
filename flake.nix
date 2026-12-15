@@ -121,6 +121,7 @@
                     nativeBuildInputs = [
                       pythonEnv
                       pkgs.gnutar
+                      pkgs.zstd
                     ];
                   }
                   ''
@@ -145,7 +146,8 @@
 
                     mkdir -p "$out/nixos"
                     python3 "${./tools/fs2json.py}" --zstd --out "$out/nixos-fs.json" rootfs.tar
-                    python3 "${./tools/copy-to-sha256.py}" --zstd rootfs.tar "$out/nixos"
+                    python3 "${./tools/copy-to-sha256.py}" rootfs.tar "$out/nixos"
+                    find "$out/nixos" -name '*.bin' -print0 | xargs -0 -P "$NIX_BUILD_CORES" -n 32 zstd -19 -q --rm
                   '';
               in
               {
