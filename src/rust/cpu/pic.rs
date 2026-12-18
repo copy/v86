@@ -333,7 +333,7 @@ pub fn pic_acknowledge_irq() -> Option<u8> {
 fn acknowledge_irq_slave(pic: &mut Pic) -> Option<u8> {
     let irq = match pic.slave.get_irq() {
         Some(i) => i,
-        None => return None,
+        None => return Some(pic.slave.irq_map | 7),
     };
 
     if pic.slave.irr == 0 {
