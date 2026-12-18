@@ -41,7 +41,7 @@ jobs:
       - name: Install APT packages
         run: |
           sudo apt-get update -y
-          sudo apt-get install nasm gdb qemu-system-x86 libc6-dev-i386 -y
+          sudo apt-get install nasm gdb qemu-system-x86 libc6-dev-i386 gcc-multilib -y
 
       - name: Fetch closure-compiler cache
         uses: actions/cache@v5
