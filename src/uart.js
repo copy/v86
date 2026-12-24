@@ -198,6 +198,16 @@ export function UART(cpu, port, bus)
                 this.ClearInterrupt(UART_IIR_CTI);
                 this.ClearInterrupt(UART_IIR_RDI);
             }
+            else if(this.iir === UART_IIR_CTI || this.iir === UART_IIR_RDI)
+            {
+                // More bytes are queued. A real 16550 drops its interrupt line when the
+                // FIFO runs empty and raises it again for the next bytes. Give the
+                // edge-triggered PIC a new edge here, so a driver that stops reading
+                // after a fixed number of bytes (Linux's 8250 handler does) gets
+                // another interrupt for the rest.
+                this.cpu.device_lower_irq(this.irq);
+                this.cpu.device_raise_irq(this.irq);
+            }
 
             return data;
         }
