@@ -69,8 +69,12 @@ SpeakerAdapter.prototype.destroy = function()
 {
     this.audio_context && this.audio_context.close();
     this.audio_context = null;
-    this.dac && this.dac.node_processor && this.dac.node_processor.port.close();
-    this.dac = null;
+
+    if(this.dac)
+    {
+        this.dac.destroy();
+        this.dac = null;
+    }
 };
 
 /**
@@ -470,6 +474,9 @@ function SpeakerWorkletDAC(bus, audio_context, mixer)
     // Number of buffers sent to the worklet
     this.sent_count = 0;
 
+    // Set when destroy() is called, possibly before addModule() has resolved
+    this.destroyed = false;
+
     // Worklet
 
     function worklet()
@@ -782,6 +789,11 @@ function SpeakerWorkletDAC(bus, audio_context, mixer)
     {
         URL.revokeObjectURL(worklet_url);
 
+        if(this.destroyed)
+        {
+            return;
+        }
+
         this.node_processor = new AudioWorkletNode(this.audio_context, "dac-processor",
         {
             numberOfInputs: 0,
@@ -857,6 +869,25 @@ function SpeakerWorkletDAC(bus, audio_context, mixer)
         this.debugger = new SpeakerDACDebugger(this.audio_context, this.node_output);
     }
 }
+
+SpeakerWorkletDAC.prototype.destroy = function()
+{
+    this.destroyed = true;
+
+    if(!this.node_processor)
+    {
+        return;
+    }
+
+    // Drop the message handler before closing the port. Otherwise Chromium
+    // keeps the AudioWorkletNode as a pending activity, and its onmessage
+    // listener keeps this object (and through the bus, the whole emulator)
+    // reachable, so destroy() never frees the guest memory.
+    this.node_processor.port.onmessage = null;
+    this.node_processor.disconnect();
+    this.node_processor.port.close();
+    this.node_processor = null;
+};
 
 SpeakerWorkletDAC.prototype.queue = function(data)
 {
@@ -960,6 +991,11 @@ function SpeakerBufferSourceDAC(bus, audio_context, mixer)
         this.debugger = new SpeakerDACDebugger(this.audio_context, this.node_output);
     }
 }
+
+SpeakerBufferSourceDAC.prototype.destroy = function()
+{
+    // Scheduled sources are stopped when the adapter closes the AudioContext
+};
 
 SpeakerBufferSourceDAC.prototype.queue = function(data)
 {
