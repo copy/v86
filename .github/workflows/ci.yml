@@ -159,6 +159,10 @@ jobs:
     needs: test
     if: github.ref == 'refs/heads/master'
 
+    concurrency:
+      group: upload-release
+      cancel-in-progress: false
+
     permissions:
       id-token: write
       contents: write
