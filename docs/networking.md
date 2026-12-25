@@ -101,7 +101,7 @@ Since this backend (including its proxy server) only forwards unmodified etherne
   * Docker container [`benjamincburns/jor1k-relay`](https://hub.docker.com/r/benjamincburns/jor1k-relay) is throttled, see [this comment](https://github.com/benjamincburns/websockproxy/issues/4#issuecomment-317255890)
   * Docker container [`bellenottelling/websockproxy`](https://hub.docker.com/r/bellenottelling/websockproxy) is unthrottled
   * [See here](https://github.com/copy/v86/discussions/1175#discussioncomment-11199254) for step-by-step instructions on how to unthrottle websockproxy manually.
-* **[go-websockproxy](https://github.com/gdm85/go-websockproxy)** -- one TAP device for all clients, written in Go, without integraded DHCP but with integrated TLS support
+* **[go-websockproxy](https://github.com/gdm85/go-websockproxy)** -- one TAP device for all clients, written in Go, without integrated DHCP but with integrated TLS support
 * **[node-relay](https://github.com/krishenriksen/node-relay)** -- like websockproxy but written for NodeJS (dnsmasq/no TLS), see [New websocket ethernet switch built using Node.js #777](https://github.com/copy/v86/discussions/777)
 * **[wsnic](https://github.com/chschnell/wsnic)** -- uses a single bridge and one TAP device per client, integrates dnsmasq for DHCP/DNS and stunnel for TLS
 * **[RootlessRelay](https://github.com/obegron/rootlessRelay)** -- uses its own network stack that doesn't require TUN/TAP devices, has a built-in reverse proxy and admin interface, see [RootlessRelay #1442](https://github.com/copy/v86/discussions/1442)
@@ -172,7 +172,7 @@ When restoring a state image, v86 randomises the restored guest's MAC address to
   to present the old MAC address to the guest OS, but translate it to a
   randomised MAC address in outgoing packets (and vice-versa for incoming
   packets). This mechanism currently only supports the ethernet, ipv4, dhcp and
-  arp protcols. See `translate_mac_address` in
+  arp protocols. See `translate_mac_address` in
   [`src/ne2k.js`](https://github.com/copy/v86/blob/master/src/ne2k.js). This is
   currently used in Windows, ReactOS and SerenityOS profiles.
 - Some OSes don't cache the MAC address when the driver loads and therefore

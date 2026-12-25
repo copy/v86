@@ -58,7 +58,7 @@ const emulator = new V86({
 
 ## AT command interpreter
 
-The v86 Modem behaves as described in V.250 when decoding command lines, executing commmands or when generating informational and result code messages.
+The v86 Modem behaves as described in V.250 when decoding command lines, executing commands or when generating informational and result code messages.
 
 All command lines share the common basic syntax:
 
@@ -112,7 +112,7 @@ Dial command syntax:
 * **DT ["] &lt;dial-address&gt; ["] [;]**  
   Dial **&lt;dial-address&gt;** using tone dialling (`wss://`)
 
-If the optional **;** is present at the end of the dial command then the Modem will stay in AT command mode after successfull command completion, otherwise it will switch into online data mode.
+If the optional **;** is present at the end of the dial command then the Modem will stay in AT command mode after successful command completion, otherwise it will switch into online data mode.
 
 **Dial address translation**
 
