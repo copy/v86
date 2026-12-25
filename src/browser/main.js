@@ -991,7 +991,7 @@ function onload()
             id: "windows95",
             memory_size: 64 * 1024 * 1024,
             hda: {
-                url: host + "windows95-v3/.img",
+                url: host + "windows95-v4/.img",
                 size: 471859200,
                 async: true,
                 fixed_chunk_size: 256 * 1024,
@@ -1003,7 +1003,7 @@ function onload()
             id: "windows95-boot",
             memory_size: 64 * 1024 * 1024,
             hda: {
-                url: host + "windows95-v3/.img",
+                url: host + "windows95-v4/.img",
                 size: 471859200,
                 async: true,
                 fixed_chunk_size: 256 * 1024,
