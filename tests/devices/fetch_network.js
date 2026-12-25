@@ -120,7 +120,7 @@ if(isMainThread)
             end_trigger: "done\tntp",
             end: (capture) =>
             {
-                assert(/step time server/.test(capture), "got ntp response");
+                assert(/(adjust|step) time server 192\.168\.87\.1/.test(capture), "got valid ntp response");
             },
         },
         {
