@@ -21,7 +21,7 @@ var emulator = new V86({
     vga_memory_size: 8 * 1024 * 1024,
     network_relay_url: "<UNUSED>",
     bzimage_initrd_from_filesystem: true,
-    cmdline: "rw root=host9p rootfstype=9p rootflags=trans=virtio,cache=loose modules=virtio_pci tsc=reliable init_on_free=on",
+    cmdline: "rw root=host9p rootfstype=9p rootflags=trans=virtio,cache=loose,ignoreqv modules=virtio_pci tsc=reliable init_on_free=on",
     filesystem: {
         baseurl: path.join(V86_ROOT, "images/alpine-rootfs-flat"),
         basefs: path.join(V86_ROOT, "images/alpine-fs.json"),
