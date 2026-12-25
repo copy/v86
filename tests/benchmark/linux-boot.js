@@ -35,7 +35,7 @@ else
         vga_memory_size: 8 * 1024 * 1024,
         network_relay_url: "<UNUSED>",
         bzimage_initrd_from_filesystem: true,
-        cmdline: "rw console=ttyS0 apm=off root=host9p rootfstype=9p rootflags=trans=virtio,cache=loose mitigations=off audit=0 tsc=reliable nowatchdog init=/usr/bin/init-openrc",
+        cmdline: "rw console=ttyS0 apm=off root=host9p rootfstype=9p rootflags=trans=virtio,cache=loose,ignoreqv mitigations=off audit=0 tsc=reliable nowatchdog init=/usr/bin/init-openrc",
         filesystem: {
             basefs: {
                 url: path.join(V86_ROOT, "/images/fs.json"),

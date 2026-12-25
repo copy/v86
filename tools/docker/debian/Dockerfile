@@ -74,7 +74,7 @@ RUN printf '%s\n' \
     '. /scripts/functions' \
     'if [ "${ROOT}" = "host9p" ]; then' \
     '    mkdir -p ${rootmnt}' \
-    '    mount -n -t 9p -o trans=virtio,version=9p2000.L,cache=loose,rw host9p ${rootmnt}' \
+    '    mount -n -t 9p -o trans=virtio,version=9p2000.L,cache=loose,ignoreqv,rw host9p ${rootmnt}' \
     'else' \
     '    . /scripts/local' \
     'fi' \

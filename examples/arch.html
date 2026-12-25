@@ -26,7 +26,7 @@ window.onload = function()
         bzimage_initrd_from_filesystem: true,
         cmdline: [
             "rw",
-            "root=host9p rootfstype=9p rootflags=trans=virtio,cache=loose",
+            "root=host9p rootfstype=9p rootflags=trans=virtio,cache=loose,ignoreqv",
             "init=/usr/bin/init-openrc",
         ].join(" "),
     });

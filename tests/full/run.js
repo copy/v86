@@ -675,7 +675,7 @@ if(cluster.isPrimary)
             memory_size: 512 * 1024 * 1024,
             cmdline: [
                 "rw apm=off vga=0x344 video=vesafb:ypan,vremap:8",
-                "root=host9p rootfstype=9p rootflags=trans=virtio,cache=loose mitigations=off",
+                "root=host9p rootfstype=9p rootflags=trans=virtio,cache=loose,ignoreqv mitigations=off",
                 "audit=0 init=/usr/bin/init-openrc net.ifnames=0 biosdevname=0",
             ].join(" "),
             filesystem: {
@@ -761,7 +761,7 @@ if(cluster.isPrimary)
             memory_size: 512 * 1024 * 1024,
             cmdline: [
                 "rw apm=off vga=0x344 video=vesafb:ypan,vremap:8",
-                "root=host9p rootfstype=9p rootflags=trans=virtio,cache=loose mitigations=off",
+                "root=host9p rootfstype=9p rootflags=trans=virtio,cache=loose,ignoreqv mitigations=off",
                 "audit=0 init=/usr/bin/init-openrc net.ifnames=0 biosdevname=0",
             ].join(" "),
             filesystem: {

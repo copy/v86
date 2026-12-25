@@ -188,7 +188,7 @@ function onload()
             },
             cmdline: [
                 "rw apm=off vga=0x344 video=vesafb:ypan,vremap:8",
-                "root=host9p rootfstype=9p rootflags=trans=virtio,cache=loose",
+                "root=host9p rootfstype=9p rootflags=trans=virtio,cache=loose,ignoreqv",
                 "mitigations=off audit=0",
                 "init_on_free=on",
                 "tsc=reliable",

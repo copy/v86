@@ -400,7 +400,7 @@ We can then edit `examples/arch.html`, we have two options:
 
   cmdline: [
     "rw",
-    "root=host9p rootfstype=9p rootflags=trans=virtio,cache=loose",
+    "root=host9p rootfstype=9p rootflags=trans=virtio,cache=loose,ignoreqv",
   ].join(" "),
 
   acpi: false,
