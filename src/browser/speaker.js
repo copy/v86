@@ -69,7 +69,11 @@ SpeakerAdapter.prototype.destroy = function()
 {
     this.audio_context && this.audio_context.close();
     this.audio_context = null;
-    this.dac && this.dac.node_processor && this.dac.node_processor.port.close();
+    if(this.dac && this.dac.node_processor)
+    {
+        this.dac.node_processor.port.onmessage = null;
+        this.dac.node_processor.port.close();
+    }
     this.dac = null;
 };
 
