@@ -1277,7 +1277,7 @@ FloppyDrive.prototype.insert_disk = function(buffer, read_only)
 
     if(buffer instanceof Uint8Array)
     {
-        buffer = new SyncBuffer(buffer.buffer);
+        buffer = new SyncBuffer(buffer);
     }
 
     const [new_buffer, disk_format] = this.find_disk_format(buffer, this.drive_type);
@@ -1329,7 +1329,7 @@ FloppyDrive.prototype.eject_disk = function()
  */
 FloppyDrive.prototype.get_buffer = function()
 {
-    return this.buffer ? new Uint8Array(this.buffer.buffer) : null;
+    return this.buffer ? this.buffer.buffer : null;
 };
 
 /**
@@ -1417,8 +1417,8 @@ FloppyDrive.prototype.find_disk_format = function(buffer, drive_type)
     else if(nearest_match !== -1)
     {
         const tmp_buffer = new Uint8Array(nearest_size);
-        tmp_buffer.set(new Uint8Array(buffer.buffer));
-        return [new SyncBuffer(tmp_buffer.buffer), DISK_FORMATS[nearest_match]];
+        tmp_buffer.set(buffer.buffer);
+        return [new SyncBuffer(tmp_buffer), DISK_FORMATS[nearest_match]];
     }
     else
     {

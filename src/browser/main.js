@@ -3411,7 +3411,7 @@ function init_filesystem_panel(emulator)
             {
                 loader.get_buffer(async function(buffer)
                 {
-                    await emulator.create_file("/" + file.name, new Uint8Array(buffer));
+                    await emulator.create_file("/" + file.name, buffer);
                 });
             };
             loader.load();

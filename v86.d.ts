@@ -58,7 +58,7 @@ type V86SyncFileImage =
 type V86BufferImage =
     {
         /** Image buffer */
-        buffer: ArrayBuffer
+        buffer: ArrayBuffer | Uint8Array
     };
     //| { buffer: File; async?: boolean; }; // only in browsers: https://developer.mozilla.org/en-US/docs/Web/API/File
 
@@ -681,7 +681,7 @@ export class V86 {
      *
      * @param state
      */
-    restore_state(state: ArrayBuffer): Promise<void>;
+    restore_state(state: ArrayBuffer | Uint8Array): Promise<void>;
 
     /**
      * Asynchronously save the current state of the emulator.

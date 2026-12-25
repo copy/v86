@@ -1,4 +1,4 @@
-import { h } from "./lib.js";
+import { h, to_uint8array } from "./lib.js";
 import { dbg_assert, dbg_log } from "./log.js";
 import { CPU } from "./cpu.js";
 
@@ -199,7 +199,7 @@ export function save_state(cpu)
 /* @param {CPU} cpu */
 export function restore_state(cpu, state)
 {
-    state = new Uint8Array(state);
+    state = to_uint8array(state);
 
     function read_state_header(state, check_length)
     {
@@ -210,7 +210,8 @@ export function restore_state(cpu, state)
             throw new StateLoadError("Invalid length: " + len);
         }
 
-        const header_block = new Int32Array(state.buffer, state.byteOffset, 4);
+        // copy, as the state may not be aligned
+        const header_block = new Int32Array(state.slice(0, STATE_INFO_BLOCK_START).buffer);
 
         if(header_block[STATE_INDEX_MAGIC] !== STATE_MAGIC)
         {
@@ -240,7 +241,7 @@ export function restore_state(cpu, state)
         return JSON.parse(info_block);
     }
 
-    if(new Uint32Array(state.buffer, 0, 1)[0] === ZSTD_MAGIC)
+    if(state.length >= 4 && new Uint32Array(state.slice(0, 4).buffer)[0] === ZSTD_MAGIC)
     {
         const ctx = cpu.zstd_create_ctx(state.length);
 
@@ -323,7 +324,7 @@ export function restore_state(cpu, state)
 
         const buffers = buffer_infos.map(buffer_info => {
             const offset = buffer_block_start + buffer_info.offset;
-            return state.buffer.slice(offset, offset + buffer_info.length);
+            return state.slice(offset, offset + buffer_info.length).buffer;
         });
 
         state_object = restore_buffers(state_object, buffers);

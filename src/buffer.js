@@ -1,5 +1,5 @@
 import { CPU } from "./cpu.js";
-import { load_file, get_file_size } from "./lib.js";
+import { load_file, get_file_size, to_uint8array } from "./lib.js";
 import { dbg_assert, dbg_log } from "./log.js";
 
 // The smallest size the emulated hardware can emit
@@ -10,13 +10,13 @@ const ASYNC_SAFE = false;
 /**
  * Synchronous access to ArrayBuffer
  * @constructor
+ * @param {!ArrayBuffer|!ArrayBufferView} buffer
  */
 export function SyncBuffer(buffer)
 {
-    dbg_assert(buffer instanceof ArrayBuffer);
-
-    this.buffer = buffer;
-    this.byteLength = buffer.byteLength;
+    /** @type {!Uint8Array} */
+    this.buffer = to_uint8array(buffer);
+    this.byteLength = this.buffer.byteLength;
     this.onload = undefined;
     this.onprogress = undefined;
 }
@@ -35,7 +35,7 @@ SyncBuffer.prototype.load = function()
 SyncBuffer.prototype.get = function(start, len, fn)
 {
     dbg_assert(start + len <= this.byteLength);
-    fn(new Uint8Array(this.buffer, start, len));
+    fn(this.buffer.subarray(start, start + len));
 };
 
 /**
@@ -58,7 +58,7 @@ SyncBuffer.prototype.get_and_cache = function(start, len, fn)
 SyncBuffer.prototype.get_from_cache = function(start, len)
 {
     dbg_assert(start + len <= this.byteLength);
-    return new Uint8Array(this.buffer, start, len);
+    return this.buffer.subarray(start, start + len);
 };
 
 /**
@@ -71,13 +71,13 @@ SyncBuffer.prototype.set = function(start, slice, fn)
 {
     dbg_assert(start + slice.byteLength <= this.byteLength);
 
-    new Uint8Array(this.buffer, start, slice.byteLength).set(slice);
+    this.buffer.set(slice, start);
     fn();
 };
 
 /**
  * @this {SyncBuffer|SyncFileBuffer}
- * @param {function(!ArrayBuffer)} fn
+ * @param {function(!Uint8Array)} fn
  */
 SyncBuffer.prototype.get_buffer = function(fn)
 {
@@ -91,7 +91,7 @@ SyncBuffer.prototype.get_state = function()
 {
     const state = [];
     state[0] = this.byteLength;
-    state[1] = new Uint8Array(this.buffer);
+    state[1] = this.buffer;
     return state;
 };
 
@@ -101,7 +101,7 @@ SyncBuffer.prototype.get_state = function()
 SyncBuffer.prototype.set_state = function(state)
 {
     this.byteLength = state[0];
-    this.buffer = state[1].slice().buffer;
+    this.buffer = state[1].slice();
 };
 
 /**
@@ -579,7 +579,7 @@ export function SyncFileBuffer(file)
         console.warn("SyncFileBuffer: Allocating buffer of " + (file.size >> 20) + " MB ...");
     }
 
-    this.buffer = new ArrayBuffer(file.size);
+    this.buffer = new Uint8Array(file.size);
 
     this.onload = undefined;
     this.onprogress = undefined;
@@ -602,7 +602,7 @@ SyncFileBuffer.prototype.load_next = function(start)
     filereader.onload = function(e)
     {
         var buffer = new Uint8Array(e.target.result);
-        new Uint8Array(this.buffer, start).set(buffer);
+        this.buffer.set(buffer, start);
         this.load_next(start + PART_SIZE);
     }.bind(this);
 
@@ -741,7 +741,7 @@ export function buffer_from_object(obj, zstd_decompress_worker)
 {
     // TODO: accept Uint8Array, ArrayBuffer, File, url rather than { url }
 
-    if(obj.buffer instanceof ArrayBuffer)
+    if(obj.buffer instanceof ArrayBuffer || ArrayBuffer.isView(obj.buffer))
     {
         return new SyncBuffer(obj.buffer);
     }

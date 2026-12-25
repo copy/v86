@@ -10,7 +10,7 @@ import {
     FLAG_VM, FLAG_INTERRUPT, FLAG_CARRY, FLAG_ADJUST, FLAG_ZERO, FLAG_SIGN, FLAG_TRAP,
     FLAG_DIRECTION, FLAG_OVERFLOW, FLAG_PARITY,
 } from "./const.js";
-import { h, view, pads, Bitmap, dump_file } from "./lib.js";
+import { h, view, pads, Bitmap, dump_file, to_uint8array } from "./lib.js";
 import { dbg_assert, dbg_log } from "./log.js";
 
 import { SB16 } from "./sb16.js";
@@ -155,7 +155,7 @@ export function CPU(bus, wm, stop_idling)
 
     /**
      * @const
-     * @type {{main: ArrayBuffer, vga: ArrayBuffer}}
+     * @type {{main: Uint8Array, vga: Uint8Array}}
      */
     this.bios = {
         main: null,
@@ -527,8 +527,8 @@ CPU.prototype.get_state = function()
     state[93] = this.pat;
     state[94] = this.apic_enabled[0];
 
-    if(this.bios.main) state[95] = new Uint8Array(this.bios.main);
-    if(this.bios.vga) state[96] = new Uint8Array(this.bios.vga);
+    if(this.bios.main) state[95] = this.bios.main;
+    if(this.bios.vga) state[96] = this.bios.vga;
 
     return state;
 };
@@ -730,8 +730,8 @@ CPU.prototype.set_state = function(state)
     const packed_memory = state[77];
     this.unpack_memory(bitmap, packed_memory);
 
-    if(state[95]) this.bios.main = state[95].buffer;
-    if(state[96]) this.bios.vga = state[96].buffer;
+    if(state[95]) this.bios.main = state[95];
+    if(state[96]) this.bios.vga = state[96];
     this.load_bios_roms();
 
     this.update_state_flags();
@@ -989,8 +989,8 @@ CPU.prototype.init = function(settings, device_bus)
     var io = new IO(this);
     this.io = io;
 
-    this.bios.main = settings.bios;
-    this.bios.vga = settings.vga_bios;
+    this.bios.main = settings.bios ? to_uint8array(settings.bios) : null;
+    this.bios.vga = settings.vga_bios ? to_uint8array(settings.vga_bios) : null;
 
     this.load_bios();
 
@@ -1282,7 +1282,10 @@ CPU.prototype.load_multiboot_option_rom = function(buffer, initrd, cmdline)
 {
     // https://www.gnu.org/software/grub/manual/multiboot/multiboot.html
 
-    dbg_log("Trying multiboot from buffer of size " + buffer.byteLength, LOG_CPU);
+    const image = to_uint8array(buffer);
+    const image_view = new DataView(image.buffer, image.byteOffset, image.byteLength);
+
+    dbg_log("Trying multiboot from buffer of size " + image.length, LOG_CPU);
 
     const ELF_MAGIC = 0x464C457F;
     const MULTIBOOT_HEADER_MAGIC = 0x1BADB002;
@@ -1295,22 +1298,12 @@ CPU.prototype.load_multiboot_option_rom = function(buffer, initrd, cmdline)
     const MULTIBOOT_INFO_MODS = 0x8;
     const MULTIBOOT_INFO_MEM_MAP = 0x40;
 
-    if(buffer.byteLength < MULTIBOOT_SEARCH_BYTES)
+    for(var offset = 0; offset < MULTIBOOT_SEARCH_BYTES && offset + 12 <= image.length; offset += 4)
     {
-        var buf32 = new Int32Array(MULTIBOOT_SEARCH_BYTES / 4);
-        new Uint8Array(buf32.buffer).set(new Uint8Array(buffer));
-    }
-    else
-    {
-        var buf32 = new Int32Array(buffer, 0, MULTIBOOT_SEARCH_BYTES / 4);
-    }
-
-    for(var offset = 0; offset < MULTIBOOT_SEARCH_BYTES; offset += 4)
-    {
-        if(buf32[offset >> 2] === MULTIBOOT_HEADER_MAGIC)
+        if(image_view.getInt32(offset, true) === MULTIBOOT_HEADER_MAGIC)
         {
-            var flags = buf32[offset + 4 >> 2];
-            var checksum = buf32[offset + 8 >> 2];
+            var flags = image_view.getInt32(offset + 4, true);
+            var checksum = image_view.getInt32(offset + 8, true);
             var total = MULTIBOOT_HEADER_MAGIC + flags + checksum | 0;
 
             if(total)
@@ -1387,11 +1380,12 @@ CPU.prototype.load_multiboot_option_rom = function(buffer, initrd, cmdline)
             {
                 dbg_log("Multiboot specifies its own address table", LOG_CPU);
 
-                var header_addr = buf32[offset + 12 >> 2];
-                var load_addr = buf32[offset + 16 >> 2];
-                var load_end_addr = buf32[offset + 20 >> 2];
-                var bss_end_addr = buf32[offset + 24 >> 2];
-                var entry_addr = buf32[offset + 28 >> 2];
+                dbg_assert(offset + 32 <= image.length);
+                var header_addr = image_view.getInt32(offset + 12, true);
+                var load_addr = image_view.getInt32(offset + 16, true);
+                var load_end_addr = image_view.getInt32(offset + 20, true);
+                var bss_end_addr = image_view.getInt32(offset + 24, true);
+                var entry_addr = image_view.getInt32(offset + 28, true);
 
                 dbg_log("header=" + h(header_addr, 8) +
                         " load=" + h(load_addr, 8) +
@@ -1413,17 +1407,17 @@ CPU.prototype.load_multiboot_option_rom = function(buffer, initrd, cmdline)
                     var length = load_end_addr - load_addr;
                 }
 
-                const blob = new Uint8Array(buffer, file_start, length);
+                const blob = image.subarray(file_start, length === undefined ? undefined : file_start + length);
                 cpu.write_blob(blob, load_addr);
 
                 entrypoint = entry_addr | 0;
                 top_of_load = Math.max(load_end_addr, bss_end_addr);
             }
-            else if(buf32[0] === ELF_MAGIC)
+            else if(image_view.getInt32(0, true) === ELF_MAGIC)
             {
                 dbg_log("Multiboot image is in elf format", LOG_CPU);
 
-                const elf = read_elf(buffer);
+                const elf = read_elf(image);
 
                 entrypoint = elf.header.entry;
 
@@ -1443,7 +1437,7 @@ CPU.prototype.load_multiboot_option_rom = function(buffer, initrd, cmdline)
                         {
                             if(program.filesz) // offset might be outside of buffer if filesz is 0
                             {
-                                const blob = new Uint8Array(buffer, program.offset, program.filesz);
+                                const blob = image.subarray(program.offset, program.offset + program.filesz);
                                 cpu.write_blob(blob, program.paddr);
                             }
                             top_of_load = Math.max(top_of_load, program.paddr + program.memsz);
@@ -1510,7 +1504,7 @@ CPU.prototype.load_multiboot_option_rom = function(buffer, initrd, cmdline)
 
                 dbg_assert(ramdisk_top < cpu.memory_size[0]);
 
-                cpu.write_blob(new Uint8Array(initrd), ramdisk_address);
+                cpu.write_blob(to_uint8array(initrd), ramdisk_address);
             }
 
             cpu.write32(multiboot_info_addr, info);
@@ -1674,20 +1668,20 @@ CPU.prototype.load_bios = function()
         return;
     }
 
-    dbg_assert(bios instanceof ArrayBuffer);
+    dbg_assert(bios instanceof Uint8Array);
 
     // load bios
-    var data = new Uint8Array(bios),
+    var data = bios,
         start = 0x100000 - bios.byteLength;
 
     this.write_blob(data, start);
 
     if(vga_bios)
     {
-        dbg_assert(vga_bios instanceof ArrayBuffer);
+        dbg_assert(vga_bios instanceof Uint8Array);
 
         // load vga bios
-        var vga_bios8 = new Uint8Array(vga_bios);
+        var vga_bios8 = vga_bios;
 
         // older versions of seabios
         this.write_blob(vga_bios8, 0xC0000);
@@ -1709,14 +1703,14 @@ CPU.prototype.load_bios_roms = function()
     if(bios)
     {
         if(!bios_rom_offset) throw new Error("BIOS image too large: " + bios.byteLength + " bytes");
-        new Uint8Array(this.wasm_memory.buffer, bios_rom_offset, bios.byteLength).set(new Uint8Array(bios));
+        new Uint8Array(this.wasm_memory.buffer, bios_rom_offset, bios.byteLength).set(bios);
     }
 
     const option_rom_offset = this.allocate_vga_option_rom(vga_bios ? vga_bios.byteLength : 0) >>> 0;
     if(vga_bios)
     {
         if(!option_rom_offset) throw new Error("VGA BIOS image too large: " + vga_bios.byteLength + " bytes");
-        new Uint8Array(this.wasm_memory.buffer, option_rom_offset, vga_bios.byteLength).set(new Uint8Array(vga_bios));
+        new Uint8Array(this.wasm_memory.buffer, option_rom_offset, vga_bios.byteLength).set(vga_bios);
     }
 };
 

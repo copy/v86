@@ -1,4 +1,5 @@
 import { dbg_log, LOG_LEVEL } from "./log.js";
+import { to_uint8array } from "./lib.js";
 
 // A minimal elf parser for loading 32 bit, x86, little endian, executable elf files
 
@@ -94,10 +95,11 @@ function create_struct(struct)
     });
 }
 
-/** @param {ArrayBuffer} buffer */
+/** @param {!ArrayBuffer|!ArrayBufferView} buffer */
 export function read_elf(buffer)
 {
-    const view = new DataView(buffer);
+    const buffer8 = to_uint8array(buffer);
+    const view = new DataView(buffer8.buffer, buffer8.byteOffset, buffer8.byteLength);
 
     const [header, offset] = read_struct(view, Header);
     console.assert(offset === 52);
