@@ -198,6 +198,12 @@ export function UART(cpu, port, bus)
                 this.ClearInterrupt(UART_IIR_CTI);
                 this.ClearInterrupt(UART_IIR_RDI);
             }
+            else if(this.iir === UART_IIR_CTI || this.iir === UART_IIR_RDI)
+            {
+                // the pic is edge-triggered, pulse the line so the remaining bytes raise another interrupt
+                this.cpu.device_lower_irq(this.irq);
+                this.cpu.device_raise_irq(this.irq);
+            }
 
             return data;
         }
