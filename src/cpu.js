@@ -574,6 +574,7 @@ CPU.prototype.get_state = function()
     state[91] = this.devices.parallel1;
     state[92] = this.efer;
     state[93] = this.pat;
+    state[94] = this.apic_enabled[0];
 
     return state;
 };
@@ -694,6 +695,7 @@ CPU.prototype.set_state = function(state)
     this.pat.set(state[93] || [0x00070406, 0x00070406]);
     this.efer.fill(0);
     state[92] && this.efer.set(state[92]);
+    if(state[94] !== undefined) this.apic_enabled[0] = state[94];
 
     this.set_tsc(state[43][0], state[43][1]);
 
