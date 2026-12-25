@@ -607,8 +607,8 @@ V86.prototype.continue_init = async function(emulator, options)
                         settings.fs9p.read_file(initrd_path),
                         settings.fs9p.read_file(bzimage_path),
                     ]);
-                    put_on_settings.call(this, "initrd", new SyncBuffer(initrd.buffer));
-                    put_on_settings.call(this, "bzimage", new SyncBuffer(bzimage.buffer));
+                    put_on_settings.call(this, "initrd", new SyncBuffer(initrd));
+                    put_on_settings.call(this, "bzimage", new SyncBuffer(bzimage));
                 }
             }
             else
@@ -877,7 +877,7 @@ V86.prototype.remove_listener = function(event, listener)
 
 /**
  * Restore the emulator state from the given state, which must be an
- * ArrayBuffer returned by
+ * ArrayBuffer (or a Uint8Array of the same bytes) returned by
  * [`save_state`](#save_statefunctionobject-arraybuffer-callback).
  *
  * Note that the state can only be restored correctly if this constructor has
@@ -887,7 +887,7 @@ V86.prototype.remove_listener = function(event, listener)
  * Different versions of the emulator might use a different format for the
  * state buffer.
  *
- * @param {ArrayBuffer} state
+ * @param {ArrayBuffer|Uint8Array} state
  */
 V86.prototype.restore_state = async function(state)
 {

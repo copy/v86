@@ -1,4 +1,4 @@
-import { h } from "./lib.js";
+import { h, to_uint8array } from "./lib.js";
 import { dbg_assert, dbg_log } from "./log.js";
 
 
@@ -39,6 +39,12 @@ const LINUX_BOOT_HDR_LOADFLAGS_KEEP_SEGMENTS = 1 << 6;
 const LINUX_BOOT_HDR_LOADFLAGS_CAN_USE_HEAPS = 1 << 7;
 
 
+/**
+ * @param {!Uint8Array} mem8
+ * @param {!ArrayBuffer|!ArrayBufferView} bzimage
+ * @param {ArrayBuffer|ArrayBufferView|undefined} initrd
+ * @param {string} cmdline
+ */
 export function load_kernel(mem8, bzimage, initrd, cmdline)
 {
     dbg_log("Trying to load kernel of size " + bzimage.byteLength);
@@ -52,16 +58,15 @@ export function load_kernel(mem8, bzimage, initrd, cmdline)
 
     const quiet = false;
 
-    const bzimage8 = new Uint8Array(bzimage);
-    const bzimage16 = new Uint16Array(bzimage);
-    const bzimage32 = new Uint32Array(bzimage);
+    const bzimage8 = to_uint8array(bzimage);
+    const bzimage_view = new DataView(bzimage8.buffer, bzimage8.byteOffset, bzimage8.byteLength);
 
     const setup_sects = bzimage8[LINUX_BOOT_HDR_SETUP_SECTS] || 4;
-    const syssize = bzimage32[LINUX_BOOT_HDR_SYSSIZE >> 2] << 4;
+    const syssize = bzimage_view.getUint32(LINUX_BOOT_HDR_SYSSIZE, true) << 4;
 
-    const vidmode = bzimage16[LINUX_BOOT_HDR_VIDMODE >> 1];
+    const vidmode = bzimage_view.getUint16(LINUX_BOOT_HDR_VIDMODE, true);
 
-    const checksum1 = bzimage16[LINUX_BOOT_HDR_BOOT_FLAG >> 1];
+    const checksum1 = bzimage_view.getUint16(LINUX_BOOT_HDR_BOOT_FLAG, true);
     if(checksum1 !== LINUX_BOOT_HDR_CHECKSUM1)
     {
         dbg_log("Bad checksum1: " + h(checksum1));
@@ -70,15 +75,15 @@ export function load_kernel(mem8, bzimage, initrd, cmdline)
 
     // Not aligned, so split into two 16-bit reads
     const checksum2 =
-        bzimage16[LINUX_BOOT_HDR_HEADER >> 1] |
-        bzimage16[LINUX_BOOT_HDR_HEADER + 2 >> 1] << 16;
+        bzimage_view.getUint16(LINUX_BOOT_HDR_HEADER, true) |
+        bzimage_view.getUint16(LINUX_BOOT_HDR_HEADER + 2, true) << 16;
     if(checksum2 !== LINUX_BOOT_HDR_CHECKSUM2)
     {
         dbg_log("Bad checksum2: " + h(checksum2));
         return;
     }
 
-    const protocol = bzimage16[LINUX_BOOT_HDR_VERSION >> 1];
+    const protocol = bzimage_view.getUint16(LINUX_BOOT_HDR_VERSION, true);
     dbg_assert(protocol >= 0x202); // older not supported by us
 
     const flags = bzimage8[LINUX_BOOT_HDR_LOADFLAGS];
@@ -86,21 +91,21 @@ export function load_kernel(mem8, bzimage, initrd, cmdline)
 
     // we don't relocate the kernel, so we don't care much about most of these
 
-    const flags2 = bzimage16[LINUX_BOOT_HDR_XLOADFLAGS >> 1];
-    const initrd_addr_max = bzimage32[LINUX_BOOT_HDR_INITRD_ADDR_MAX >> 2];
-    const kernel_alignment = bzimage32[LINUX_BOOT_HDR_KERNEL_ALIGNMENT >> 2];
+    const flags2 = bzimage_view.getUint16(LINUX_BOOT_HDR_XLOADFLAGS, true);
+    const initrd_addr_max = bzimage_view.getUint32(LINUX_BOOT_HDR_INITRD_ADDR_MAX, true);
+    const kernel_alignment = bzimage_view.getUint32(LINUX_BOOT_HDR_KERNEL_ALIGNMENT, true);
     const relocatable_kernel = bzimage8[LINUX_BOOT_HDR_RELOCATABLE_KERNEL];
     const min_alignment = bzimage8[LINUX_BOOT_HDR_MIN_ALIGNMENT];
-    const cmdline_size = protocol >= 0x206 ? bzimage32[LINUX_BOOT_HDR_CMDLINE_SIZE >> 2] : 255;
-    const payload_offset = bzimage32[LINUX_BOOT_HDR_PAYLOAD_OFFSET >> 2];
-    const payload_length = bzimage32[LINUX_BOOT_HDR_PAYLOAD_LENGTH >> 2];
-    const pref_address = bzimage32[LINUX_BOOT_HDR_PREF_ADDRESS >> 2];
-    const pref_address_high = bzimage32[LINUX_BOOT_HDR_PREF_ADDRESS + 4 >> 2];
-    const init_size = bzimage32[LINUX_BOOT_HDR_INIT_SIZE >> 2];
+    const cmdline_size = protocol >= 0x206 ? bzimage_view.getUint32(LINUX_BOOT_HDR_CMDLINE_SIZE, true) : 255;
+    const payload_offset = bzimage_view.getUint32(LINUX_BOOT_HDR_PAYLOAD_OFFSET, true);
+    const payload_length = bzimage_view.getUint32(LINUX_BOOT_HDR_PAYLOAD_LENGTH, true);
+    const pref_address = bzimage_view.getUint32(LINUX_BOOT_HDR_PREF_ADDRESS, true);
+    const pref_address_high = bzimage_view.getUint32(LINUX_BOOT_HDR_PREF_ADDRESS + 4, true);
+    const init_size = bzimage_view.getUint32(LINUX_BOOT_HDR_INIT_SIZE, true);
 
     dbg_log("kernel boot protocol version: " + h(protocol));
     dbg_log("flags=" + h(flags) + " xflags=" + h(flags2));
-    dbg_log("code32_start=" + h(bzimage32[LINUX_BOOT_HDR_CODE32_START >> 2]));
+    dbg_log("code32_start=" + h(bzimage_view.getUint32(LINUX_BOOT_HDR_CODE32_START, true)));
     dbg_log("initrd_addr_max=" + h(initrd_addr_max));
     dbg_log("kernel_alignment=" + h(kernel_alignment));
     dbg_log("relocatable=" + relocatable_kernel);
@@ -126,10 +131,10 @@ export function load_kernel(mem8, bzimage, initrd, cmdline)
         | LINUX_BOOT_HDR_LOADFLAGS_CAN_USE_HEAPS;
     bzimage8[LINUX_BOOT_HDR_LOADFLAGS] = new_flags;
 
-    bzimage16[LINUX_BOOT_HDR_HEAP_END_PTR >> 1] = heap_end_ptr;
+    bzimage_view.setUint16(LINUX_BOOT_HDR_HEAP_END_PTR, heap_end_ptr, true);
 
     // should parse the vga=... paramter from cmdline here, but we don't really care
-    bzimage16[LINUX_BOOT_HDR_VIDMODE >> 1] = 0xFFFF; // normal
+    bzimage_view.setUint16(LINUX_BOOT_HDR_VIDMODE, 0xFFFF, true); // normal
 
     dbg_log("heap_end_ptr=" + h(heap_end_ptr));
 
@@ -139,7 +144,7 @@ export function load_kernel(mem8, bzimage, initrd, cmdline)
     const cmd_line_ptr = base_ptr + heap_end;
     dbg_log("cmd_line_ptr=" + h(cmd_line_ptr));
 
-    bzimage32[LINUX_BOOT_HDR_CMD_LINE_PTR >> 2] = cmd_line_ptr;
+    bzimage_view.setUint32(LINUX_BOOT_HDR_CMD_LINE_PTR, cmd_line_ptr, true);
     for(let i = 0; i < cmdline.length; i++)
     {
         mem8[cmd_line_ptr + i] = cmdline.charCodeAt(i);
@@ -148,8 +153,8 @@ export function load_kernel(mem8, bzimage, initrd, cmdline)
     const prot_mode_kernel_start = (setup_sects + 1) * 512;
     dbg_log("prot_mode_kernel_start=" + h(prot_mode_kernel_start));
 
-    const real_mode_kernel = new Uint8Array(bzimage, 0, prot_mode_kernel_start);
-    const protected_mode_kernel = new Uint8Array(bzimage, prot_mode_kernel_start);
+    const real_mode_kernel = bzimage8.subarray(0, prot_mode_kernel_start);
+    const protected_mode_kernel = bzimage8.subarray(prot_mode_kernel_start);
 
     let ramdisk_address = 0;
     let ramdisk_size = 0;
@@ -161,11 +166,11 @@ export function load_kernel(mem8, bzimage, initrd, cmdline)
 
         dbg_assert(KERNEL_HIGH_ADDRESS + protected_mode_kernel.length < ramdisk_address);
 
-        mem8.set(new Uint8Array(initrd), ramdisk_address);
+        mem8.set(to_uint8array(initrd), ramdisk_address);
     }
 
-    bzimage32[LINUX_BOOT_HDR_RAMDISK_IMAGE >> 2] = ramdisk_address;
-    bzimage32[LINUX_BOOT_HDR_RAMDISK_SIZE >> 2] = ramdisk_size;
+    bzimage_view.setUint32(LINUX_BOOT_HDR_RAMDISK_IMAGE, ramdisk_address, true);
+    bzimage_view.setUint32(LINUX_BOOT_HDR_RAMDISK_SIZE, ramdisk_size, true);
 
     dbg_assert(base_ptr + real_mode_kernel.length < 0xA0000);
 

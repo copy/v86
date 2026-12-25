@@ -1,5 +1,23 @@
 import { dbg_assert } from "./log.js";
 
+/**
+ * Returns a Uint8Array for the given memory without copying it
+ * @param {!ArrayBuffer|!ArrayBufferView} data
+ * @return {!Uint8Array}
+ */
+export function to_uint8array(data)
+{
+    if(ArrayBuffer.isView(data))
+    {
+        // also converts subclasses such as node's Buffer, whose slice doesn't copy
+        return data.constructor === Uint8Array ?
+            /** @type {!Uint8Array} */ (data) : new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
+    }
+
+    dbg_assert(data instanceof ArrayBuffer);
+    return new Uint8Array(data);
+}
+
 // pad string with spaces on the right
 export function pads(str, len)
 {
