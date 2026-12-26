@@ -19,6 +19,8 @@ use std::ops::{Range, RangeInclusive};
 use std::ptr;
 
 pub const VGA_MEMORY: Range<u32> = 0xA0000..0xC0000;
+// shadow ram, writes are controlled by the pam registers from pci.js
+pub const BIOS_AREA: Range<u32> = 0xC0000..0x100000;
 #[allow(non_upper_case_globals)]
 static mut svga_lfb_range: Range<u32> = 0..0;
 // size matches pci_rom_size in vga.js
@@ -125,6 +127,33 @@ pub fn in_mapped_range(addr: u32) -> bool {
     VGA_MEMORY.contains(&addr) || addr >= unsafe { *memory_size }
 }
 
+pub fn in_mapped_range_for_write(addr: u32) -> bool {
+    (VGA_MEMORY.start..BIOS_AREA.end).contains(&addr) || addr >= unsafe { *memory_size }
+}
+
+// pam registers of the host bridge (see pci.js)
+#[allow(non_upper_case_globals)]
+static mut pam: [u8; 7] = [0; 7];
+
+#[no_mangle]
+pub unsafe fn set_pam(pam0: u8, pam1: u8, pam2: u8, pam3: u8, pam4: u8, pam5: u8, pam6: u8) {
+    pam = [pam0, pam1, pam2, pam3, pam4, pam5, pam6];
+}
+
+fn pam_write_enabled(addr: u32) -> bool {
+    dbg_assert!(BIOS_AREA.contains(&addr));
+    // pam0 bits 4-7: 0xF0000-0xFFFFF, pam1-6: 16k ranges from 0xC0000 (bits 0-3, then bits 4-7)
+    let (index, shift) = if addr >= 0xF0000 {
+        (0, 4)
+    }
+    else {
+        let range = (addr - BIOS_AREA.start) >> 14;
+        (1 + (range >> 1), (range & 1) * 4)
+    };
+    const WRITE_ENABLE: u8 = 2;
+    unsafe { pam[index as usize] >> shift & WRITE_ENABLE != 0 }
+}
+
 pub fn svga_lfb() -> Range<u32> { unsafe { ptr::addr_of!(svga_lfb_range).read() } }
 
 pub fn in_svga_lfb(addr: u32) -> bool { svga_lfb().contains(&addr) }
@@ -209,7 +238,7 @@ pub unsafe fn read128(addr: u32) -> reg128 {
 
 #[no_mangle]
 pub unsafe fn write8(addr: u32, value: i32) {
-    if in_mapped_range(addr) {
+    if in_mapped_range_for_write(addr) {
         mmap_write8(addr, value & 0xFF);
     }
     else {
@@ -223,7 +252,7 @@ pub unsafe fn write8_no_mmap_or_dirty_check(addr: u32, value: i32) {
 
 #[no_mangle]
 pub unsafe fn write16(addr: u32, value: i32) {
-    if in_mapped_range(addr) {
+    if in_mapped_range_for_write(addr) {
         mmap_write16(addr, value & 0xFFFF);
     }
     else {
@@ -237,7 +266,7 @@ pub unsafe fn write16_no_mmap_or_dirty_check(addr: u32, value: i32) {
 
 #[no_mangle]
 pub unsafe fn write32(addr: u32, value: i32) {
-    if in_mapped_range(addr) {
+    if in_mapped_range_for_write(addr) {
         mmap_write32(addr, value);
     }
     else {
@@ -352,6 +381,12 @@ pub unsafe fn mmap_write8(addr: u32, value: i32) {
     else if VGA_MEMORY.contains(&addr) {
         ext::vga_memory_write8(addr, value)
     }
+    else if BIOS_AREA.contains(&addr) {
+        if pam_write_enabled(addr) {
+            jit::jit_dirty_page(Page::page_of(addr));
+            write8_no_mmap_or_dirty_check(addr, value);
+        }
+    }
     else if VGA_OPTION_ROM.contains(&addr) {
         dbg_assert!(false, "Unexpected write to VGA rom");
     }
@@ -384,6 +419,12 @@ pub unsafe fn mmap_write16(addr: u32, value: i32) {
             value as u16,
         )
     }
+    else if BIOS_AREA.contains(&addr) && addr & 0xFFF <= 0x1000 - 2 {
+        if pam_write_enabled(addr) {
+            jit::jit_dirty_page(Page::page_of(addr));
+            write16_no_mmap_or_dirty_check(addr, value);
+        }
+    }
     else {
         write8(addr, value & 0xFF);
         write8(addr + 1, value >> 8 & 0xFF);
@@ -406,6 +447,12 @@ pub unsafe fn mmap_write32(addr: u32, value: i32) {
     else if IOAPIC.contains(&addr) {
         ioapic::write32(addr - IOAPIC.start, value as u32);
         handle_irqs_not_in_jit()
+    }
+    else if BIOS_AREA.contains(&addr) && addr & 0xFFF <= 0x1000 - 4 {
+        if pam_write_enabled(addr) {
+            jit::jit_dirty_page(Page::page_of(addr));
+            write32_no_mmap_or_dirty_check(addr, value);
+        }
     }
     else {
         write8(addr, value & 0xFF);
