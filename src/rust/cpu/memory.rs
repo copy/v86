@@ -320,7 +320,7 @@ fn mmap_read16(addr: u32) -> i32 {
         }
     }
     else {
-        mmap_read8(addr) | mmap_read8(addr + 1) << 8
+        read8(addr) | read8(addr + 1) << 8
     }
 }
 
@@ -338,10 +338,7 @@ fn mmap_read32(addr: u32) -> i32 {
         ioapic::read32(addr - IOAPIC.start) as i32
     }
     else {
-        mmap_read8(addr)
-            | mmap_read8(addr + 1) << 8
-            | mmap_read8(addr + 2) << 16
-            | mmap_read8(addr + 3) << 24
+        read8(addr) | read8(addr + 1) << 8 | read8(addr + 2) << 16 | read8(addr + 3) << 24
     }
 }
 
@@ -388,8 +385,8 @@ pub unsafe fn mmap_write16(addr: u32, value: i32) {
         )
     }
     else {
-        mmap_write8(addr, value & 0xFF);
-        mmap_write8(addr + 1, value >> 8 & 0xFF);
+        write8(addr, value & 0xFF);
+        write8(addr + 1, value >> 8 & 0xFF);
     }
 }
 
@@ -411,10 +408,10 @@ pub unsafe fn mmap_write32(addr: u32, value: i32) {
         handle_irqs_not_in_jit()
     }
     else {
-        mmap_write8(addr, value & 0xFF);
-        mmap_write8(addr + 1, value >> 8 & 0xFF);
-        mmap_write8(addr + 2, value >> 16 & 0xFF);
-        mmap_write8(addr + 3, value >> 24 & 0xFF);
+        write8(addr, value & 0xFF);
+        write8(addr + 1, value >> 8 & 0xFF);
+        write8(addr + 2, value >> 16 & 0xFF);
+        write8(addr + 3, value >> 24 & 0xFF);
     }
 }
 
