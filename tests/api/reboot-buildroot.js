@@ -12,14 +12,14 @@ process.on("unhandledRejection", exn => { throw exn; });
 const config = {
     bios: { url: __dirname + "/../../bios/seabios.bin" },
     vga_bios: { url: __dirname + "/../../bios/vgabios.bin" },
-    bzimage: { url: __dirname + "/../../images/buildroot-bzimage.bin" },
+    bzimage: { url: __dirname + "/../../images/buildroot-bzimage68.bin" },
     net_device: {
         relay_url: "fetch",
         type: "ne2k",
     },
     cmdline: "tsc=reliable mitigations=off random.trust_cpu=on",
     autostart: true,
-    memory_size: 32 * 1024 * 1024,
+    memory_size: 64 * 1024 * 1024,
     filesystem: {},
     virtio_console: true,
     log_level: 0,
