@@ -383,6 +383,7 @@ api-tests: build/v86-debug.wasm
 	./tests/api/reboot.js
 	./tests/api/reboot-buildroot.js
 	./tests/api/pic.js
+	./tests/api/bios-rom.js
 
 all-tests: eslint kvm-unit-test qemutests qemutests-release jitpagingtests api-tests nasmtests nasmtests-force-jit rust-test tests expect-tests
 	# Skipping:
