@@ -20,7 +20,7 @@ pub unsafe fn svga_allocate_dest_buffer(size: u32) -> u32 {
 pub unsafe fn set_dirty_bitmap_size(size: u32) { dirty_bitmap.resize(size as usize, 0); }
 
 pub unsafe fn mark_dirty(addr: u32) {
-    let page = (addr - memory::VGA_LFB_ADDRESS) >> 12;
+    let page = (addr - memory::svga_lfb().start) >> 12;
     dbg_assert!(((page >> 6) as usize) < dirty_bitmap.len());
     *dirty_bitmap.get_unchecked_mut((page >> 6) as usize) |= 1 << (page & 63)
 }

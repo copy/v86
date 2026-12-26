@@ -245,11 +245,6 @@ pub const IA32_APIC_BASE_BSP: i32 = 1 << 8;
 pub const IA32_APIC_BASE_EXTD: i32 = 1 << 10;
 pub const IA32_APIC_BASE_EN: i32 = 1 << 11;
 
-pub const IOAPIC_MEM_ADDRESS: u32 = 0xFEC00000;
-pub const IOAPIC_MEM_SIZE: u32 = 32;
-pub const APIC_MEM_ADDRESS: u32 = 0xFEE00000;
-pub const APIC_MEM_SIZE: u32 = 0x1000;
-
 pub const MXCSR_MASK: i32 = 0xffff;
 pub const MXCSR_FZ: i32 = 1 << 15;
 pub const MXCSR_DAZ: i32 = 1 << 6;
