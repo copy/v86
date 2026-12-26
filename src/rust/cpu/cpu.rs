@@ -12,6 +12,7 @@ use crate::cpu::modrm::{resolve_modrm16, resolve_modrm32};
 use crate::cpu::{apic, ioapic, pic};
 use crate::dbg::dbg_trace;
 use crate::gen;
+use crate::hash::HashSet;
 use crate::jit;
 use crate::jit::is_near_end_of_page;
 use crate::opstats;
@@ -23,7 +24,6 @@ use crate::profiler::stat;
 use crate::softfloat;
 use crate::state_flags::CachedStateFlags;
 
-use std::collections::HashSet;
 use std::ptr;
 
 mod wasm {

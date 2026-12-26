@@ -214,6 +214,7 @@ repository under their own licenses:
 - [`tests/kvm-unit-tests/`](tests/kvm-unit-tests)
 - [`tests/qemu/`](tests/qemu)
 - [`src/floppy.js/`](src/floppy.js) contains parts ported from qemu under the MIT license, see LICENSE.MIT.
+- [`src/rust/hash.rs`](src/rust/hash.rs) contains parts ported from rustc-hash under the MIT license, see LICENSE.MIT.
 
 ## Credits
 
