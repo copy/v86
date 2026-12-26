@@ -22,6 +22,7 @@ use crate::cpu::arith::{
 use crate::cpu::cpu::*;
 use crate::cpu::fpu::fpu_set_tag_word;
 use crate::cpu::global_pointers::*;
+use crate::cpu::memory;
 use crate::cpu::misc_instr::{
     adjust_stack_reg, bswap, cmovcc16, cmovcc32, fxrstor, fxsave, get_stack_pointer, jmpcc16,
     jmpcc32, push16, push32_sreg, setcc_mem, setcc_reg, test_b, test_be, test_l, test_le, test_o,
@@ -1222,7 +1223,7 @@ pub unsafe fn instr_0F30() {
             let address = low & !(IA32_APIC_BASE_BSP | IA32_APIC_BASE_EXTD | IA32_APIC_BASE_EN);
             dbg_assert!(
                 (address == 0 && !*acpi_enabled) // windows me
-                || address == APIC_MEM_ADDRESS as i32,
+                || address == memory::APIC.start as i32,
                 "Changing APIC address not supported"
             );
             dbg_assert!(low & IA32_APIC_BASE_EXTD == 0, "x2apic not supported");
@@ -1318,7 +1319,7 @@ pub unsafe fn instr_0F32() {
         IA32_PLATFORM_ID => {},
         IA32_APIC_BASE => {
             if *acpi_enabled {
-                low = APIC_MEM_ADDRESS as i32;
+                low = memory::APIC.start as i32;
                 if *apic_enabled {
                     low |= IA32_APIC_BASE_EN
                 }
