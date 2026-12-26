@@ -324,6 +324,7 @@ CPU.prototype.wasm_patch = function()
     this.write16 = get_import("write16");
     this.write32 = get_import("write32");
     this.in_mapped_range = get_import("in_mapped_range");
+    this.set_pam = get_import("set_pam");
 
     // used by nasmtests
     this.fpu_load_tag_word = get_import("fpu_load_tag_word");
@@ -916,6 +917,10 @@ CPU.prototype.reboot_internal = function()
     if(this.devices.ps2)
     {
         this.devices.ps2.reset();
+    }
+    if(this.devices.pci)
+    {
+        this.devices.pci.reset_pam();
     }
 
     this.load_bios();
@@ -1703,12 +1708,14 @@ CPU.prototype.load_bios_roms = function()
     const bios_rom_offset = this.allocate_bios_rom(bios ? bios.byteLength : 0) >>> 0;
     if(bios)
     {
+        if(!bios_rom_offset) throw new Error("BIOS image too large: " + bios.byteLength + " bytes");
         new Uint8Array(this.wasm_memory.buffer, bios_rom_offset, bios.byteLength).set(new Uint8Array(bios));
     }
 
     const option_rom_offset = this.allocate_vga_option_rom(vga_bios ? vga_bios.byteLength : 0) >>> 0;
     if(vga_bios)
     {
+        if(!option_rom_offset) throw new Error("VGA BIOS image too large: " + vga_bios.byteLength + " bytes");
         new Uint8Array(this.wasm_memory.buffer, option_rom_offset, vga_bios.byteLength).set(new Uint8Array(vga_bios));
     }
 };

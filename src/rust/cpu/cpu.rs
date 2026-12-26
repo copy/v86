@@ -245,11 +245,6 @@ pub const IA32_APIC_BASE_BSP: i32 = 1 << 8;
 pub const IA32_APIC_BASE_EXTD: i32 = 1 << 10;
 pub const IA32_APIC_BASE_EN: i32 = 1 << 11;
 
-pub const IOAPIC_MEM_ADDRESS: u32 = 0xFEC00000;
-pub const IOAPIC_MEM_SIZE: u32 = 32;
-pub const APIC_MEM_ADDRESS: u32 = 0xFEE00000;
-pub const APIC_MEM_SIZE: u32 = 0x1000;
-
 pub const MXCSR_MASK: i32 = 0xffff;
 pub const MXCSR_FZ: i32 = 1 << 15;
 pub const MXCSR_DAZ: i32 = 1 << 6;
@@ -2301,7 +2296,7 @@ pub unsafe fn do_page_walk(
 
     let is_in_mapped_range = memory::in_mapped_range(high);
     let has_code = if side_effects {
-        !is_in_mapped_range && jit::jit_page_has_code(Page::page_of(high))
+        !is_in_mapped_range && tlb_needs_has_code(Page::page_of(high))
     }
     else {
         // If side_effects is false, don't call into jit::jit_page_has_code. This value is not used
@@ -2515,6 +2510,12 @@ pub unsafe fn trigger_pagefault(
     }
 }
 
+pub fn page_in_bios_area(page: Page) -> bool { memory::BIOS_AREA.contains(&page.to_address()) }
+
+fn tlb_needs_has_code(page: Page) -> bool {
+    page_in_bios_area(page) || jit::jit_page_has_code(page)
+}
+
 pub fn tlb_set_has_code(physical_page: Page, has_code: bool) {
     for i in 0..unsafe { valid_tlb_entries_count } {
         let page = unsafe { valid_tlb_entries[i as usize] };
@@ -2525,8 +2526,12 @@ pub fn tlb_set_has_code(physical_page: Page, has_code: bool) {
             );
             if physical_page == tlb_physical_page {
                 unsafe {
-                    tlb_data[page as usize] =
-                        if has_code { entry | TLB_HAS_CODE } else { entry & !TLB_HAS_CODE }
+                    tlb_data[page as usize] = if has_code || page_in_bios_area(tlb_physical_page) {
+                        entry | TLB_HAS_CODE
+                    }
+                    else {
+                        entry & !TLB_HAS_CODE
+                    }
                 }
                 if !has_code {
                     clear_tlb_code(page);
@@ -2548,8 +2553,12 @@ pub fn tlb_set_has_code_multiple(physical_pages: &HashSet<Page>, has_code: bool)
             );
             if physical_pages.contains(&tlb_physical_page) {
                 unsafe {
-                    tlb_data[page as usize] =
-                        if has_code { entry | TLB_HAS_CODE } else { entry & !TLB_HAS_CODE }
+                    tlb_data[page as usize] = if has_code || page_in_bios_area(tlb_physical_page) {
+                        entry | TLB_HAS_CODE
+                    }
+                    else {
+                        entry & !TLB_HAS_CODE
+                    }
                 }
             }
         }
@@ -2567,19 +2576,25 @@ pub fn check_tlb_invariants() {
         let page = unsafe { valid_tlb_entries[i as usize] };
         let entry = unsafe { tlb_data[page as usize] };
 
-        if 0 == entry || 0 != entry & TLB_IN_MAPPED_RANGE {
-            // there's no code in mapped memory
+        if 0 == entry {
             continue;
         }
 
-        let target = (entry ^ page << 12) as u32 - unsafe { memory::mem8 } as u32;
-        dbg_assert!(!memory::in_mapped_range(target));
+        let target = ((entry ^ page << 12) as u32).wrapping_sub(unsafe { memory::mem8 } as u32);
+        dbg_assert!((0 != entry & TLB_IN_MAPPED_RANGE) == memory::in_mapped_range(target));
+
+        if memory::in_mapped_range(target) {
+            // there's no code in mapped memory
+            continue;
+        }
 
         let entry_has_code = entry & TLB_HAS_CODE != 0;
         let has_code = jit::jit_page_has_code(Page::page_of(target));
 
         // If some code has been created in a page, the corresponding tlb entries must be marked
         dbg_assert!(!has_code || entry_has_code);
+        // Writes to the bios area must take the slow path
+        dbg_assert!(!page_in_bios_area(Page::page_of(target)) || entry_has_code);
     }
 }
 
@@ -3533,6 +3548,7 @@ pub unsafe fn virt_boundary_write32(low: u32, high: u32, value: i32) {
 }
 
 pub unsafe fn safe_read8(addr: i32) -> OrPageFault<i32> {
+    // TODO: fast path using entry & TLB_IN_MAPPED_RANGE (to profile)
     Ok(memory::read8(translate_address_read(addr)?))
 }
 
@@ -3719,7 +3735,12 @@ pub unsafe fn safe_read_slow_jit(
 
         ((scratch as i32) ^ addr) & !0xFFF
     }
-    else if memory::in_mapped_range(addr_low) {
+    else if if is_write {
+        memory::in_mapped_range_for_write(addr_low)
+    }
+    else {
+        memory::in_mapped_range(addr_low)
+    } {
         if is_write
             && *flags & FLAG_INTERRUPT != 0
             && memory::in_apic_or_ioapic_mmio_range(addr_low)
@@ -3882,7 +3903,7 @@ pub unsafe fn safe_write_slow_jit(
         dbg_assert!(scratch & 0xFFF == 0);
         ((scratch as i32) ^ addr) & !0xFFF
     }
-    else if memory::in_mapped_range(addr_low) {
+    else if memory::in_mapped_range_for_write(addr_low) {
         if *flags & FLAG_INTERRUPT != 0 && memory::in_apic_or_ioapic_mmio_range(addr_low) {
             jit_apic_write_bail(eip_offset_in_page);
             return 1;
@@ -3980,7 +4001,7 @@ pub unsafe fn writable_or_pagefault_jit(
 
 pub unsafe fn safe_write8(addr: i32, value: i32) -> OrPageFault<()> {
     let (phys_addr, can_skip_dirty_page) = translate_address_write_and_can_skip_dirty(addr)?;
-    if memory::in_mapped_range(phys_addr) {
+    if memory::in_mapped_range_for_write(phys_addr) {
         memory::mmap_write8(phys_addr, value);
     }
     else {
@@ -4001,7 +4022,7 @@ pub unsafe fn safe_write16(addr: i32, value: i32) -> OrPageFault<()> {
     if addr & 0xFFF == 0xFFF {
         virt_boundary_write16(phys_addr, translate_address_write(addr + 1)?, value);
     }
-    else if memory::in_mapped_range(phys_addr) {
+    else if memory::in_mapped_range_for_write(phys_addr) {
         memory::mmap_write16(phys_addr, value);
     }
     else {
@@ -4025,7 +4046,7 @@ pub unsafe fn safe_write32(addr: i32, value: i32) -> OrPageFault<()> {
             value,
         );
     }
-    else if memory::in_mapped_range(phys_addr) {
+    else if memory::in_mapped_range_for_write(phys_addr) {
         memory::mmap_write32(phys_addr, value);
     }
     else {
@@ -4048,7 +4069,7 @@ pub unsafe fn safe_write64(addr: i32, value: u64) -> OrPageFault<()> {
     }
     else {
         let (phys_addr, can_skip_dirty_page) = translate_address_write_and_can_skip_dirty(addr)?;
-        if memory::in_mapped_range(phys_addr) {
+        if memory::in_mapped_range_for_write(phys_addr) {
             memory::mmap_write64(phys_addr, value);
         }
         else {
@@ -4072,7 +4093,7 @@ pub unsafe fn safe_write128(addr: i32, value: reg128) -> OrPageFault<()> {
     }
     else {
         let (phys_addr, can_skip_dirty_page) = translate_address_write_and_can_skip_dirty(addr)?;
-        if memory::in_mapped_range(phys_addr) {
+        if memory::in_mapped_range_for_write(phys_addr) {
             memory::mmap_write128(phys_addr, value.u64[0], value.u64[1]);
         }
         else {
@@ -4095,7 +4116,7 @@ pub unsafe fn safe_read_write8(addr: i32, instruction: &dyn Fn(i32) -> i32) {
     let x = memory::read8(phys_addr);
     let value = instruction(x);
     dbg_assert!(value >= 0 && value < 0x100);
-    if memory::in_mapped_range(phys_addr) {
+    if memory::in_mapped_range_for_write(phys_addr) {
         memory::mmap_write8(phys_addr, value);
     }
     else {
@@ -4122,7 +4143,7 @@ pub unsafe fn safe_read_write16(addr: i32, instruction: &dyn Fn(i32) -> i32) {
         let x = memory::read16(phys_addr);
         let value = instruction(x);
         dbg_assert!(value >= 0 && value < 0x10000);
-        if memory::in_mapped_range(phys_addr) {
+        if memory::in_mapped_range_for_write(phys_addr) {
             memory::mmap_write16(phys_addr, value);
         }
         else {
@@ -4150,7 +4171,7 @@ pub unsafe fn safe_read_write32(addr: i32, instruction: &dyn Fn(i32) -> i32) {
     else {
         let x = memory::read32s(phys_addr);
         let value = instruction(x);
-        if memory::in_mapped_range(phys_addr) {
+        if memory::in_mapped_range_for_write(phys_addr) {
             memory::mmap_write32(phys_addr, value);
         }
         else {

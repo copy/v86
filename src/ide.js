@@ -2880,6 +2880,9 @@ IDEInterface.prototype.get_state = function()
 
 IDEInterface.prototype.set_state = function(state)
 {
+    // reads that are still in flight belong to the state before the restore
+    this.cancel_io_operations();
+
     this.sector_count_reg = state[0];
     this.cylinder_count = state[1];
     this.lba_high_reg = state[2];

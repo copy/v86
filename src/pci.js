@@ -10,6 +10,12 @@ import { CPU } from "./cpu.js";
 export const PCI_CONFIG_ADDRESS = 0xCF8;
 export const PCI_CONFIG_DATA = 0xCFC;
 
+// This needs to be set in order for seabios to not execute code outside of
+// mapped memory. While we map the BIOS into high memory, we don't allow
+// executing code there, which enables optimisations in read_imm8.
+// See [make_bios_writable_intel] in src/fw/shadow.c in seabios for details
+const PAM0 = 0x10;
+
 /**
  * @constructor
  * @param {CPU} cpu
@@ -156,12 +162,6 @@ export function PCI(cpu)
     //    pci_bars: [],
     //};
 
-    // This needs to be set in order for seabios to not execute code outside of
-    // mapped memory. While we map the BIOS into high memory, we don't allow
-    // executing code there, which enables optimisations in read_imm8.
-    // See [make_bios_writable_intel] in src/fw/shadow.c in seabios for details
-    const PAM0 = 0x10;
-
     var host_bridge = {
         pci_id: 0,
         pci_space: [
@@ -176,7 +176,8 @@ export function PCI(cpu)
         pci_bars: [],
         name: "82441FX PMC",
     };
-    this.register_device(host_bridge);
+    this.host_bridge_space8 = new Uint8Array(this.register_device(host_bridge).buffer);
+    this.update_pam();
 
     this.isa_bridge = {
         pci_id: 1 << 3,
@@ -265,6 +266,24 @@ PCI.prototype.set_state = function(state)
     this.pci_value.set(state[257]);
     this.pci_response.set(state[258]);
     this.pci_status.set(state[259]);
+
+    this.update_pam();
+};
+
+/**
+ * pass the pam registers of the host bridge (0x59 to 0x5F), to the cpu (configures ram from 0xC0000 to 0xFFFFF)
+ */
+PCI.prototype.update_pam = function()
+{
+    const space = this.host_bridge_space8;
+    this.cpu.set_pam(space[0x59], space[0x5A], space[0x5B], space[0x5C], space[0x5D], space[0x5E], space[0x5F]);
+};
+
+PCI.prototype.reset_pam = function()
+{
+    this.host_bridge_space8.fill(0, 0x59, 0x60);
+    this.host_bridge_space8[0x59] = PAM0;
+    this.update_pam();
 };
 
 PCI.prototype.pci_query = function()
@@ -343,6 +362,8 @@ PCI.prototype.pci_write8 = function(address, written)
             " value=" + h(written, 2), LOG_PCI);
 
     space[addr] = written;
+
+    if(bdf === 0) this.update_pam();
 };
 
 PCI.prototype.pci_write16 = function(address, written)
@@ -376,6 +397,8 @@ PCI.prototype.pci_write16 = function(address, written)
             " value=" + h(written, 4), LOG_PCI);
 
     space[addr >>> 1] = written;
+
+    if(bdf === 0) this.update_pam();
 };
 
 PCI.prototype.pci_write32 = function(address, written)
@@ -486,6 +509,8 @@ PCI.prototype.pci_write32 = function(address, written)
         dbg_log("PCI write dev=" + h(bdf >> 3, 2) + " (" + device.name + ") addr=" + h(addr, 4) +
                 " value=" + h(written >>> 0, 8), LOG_PCI);
         space[addr >>> 2] = written;
+
+        if(bdf === 0) this.update_pam();
     }
 };
 
