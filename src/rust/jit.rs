@@ -2218,6 +2218,7 @@ fn jit_dirty_page_ctx(ctx: &mut JitState, page: Page) {
                                 cpu::tlb_code[page as usize] = None;
                                 if !ctx.entry_points.contains_key(&tlb_physical_page)
                                     && !ctx.pages.contains_key(&tlb_physical_page)
+                                    && !cpu::page_in_bios_area(tlb_physical_page)
                                 {
                                     cpu::tlb_data[page as usize] &= !cpu::TLB_HAS_CODE;
                                 }

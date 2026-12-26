@@ -324,6 +324,7 @@ CPU.prototype.wasm_patch = function()
     this.write16 = get_import("write16");
     this.write32 = get_import("write32");
     this.in_mapped_range = get_import("in_mapped_range");
+    this.set_pam = get_import("set_pam");
 
     // used by nasmtests
     this.fpu_load_tag_word = get_import("fpu_load_tag_word");
@@ -916,6 +917,10 @@ CPU.prototype.reboot_internal = function()
     if(this.devices.ps2)
     {
         this.devices.ps2.reset();
+    }
+    if(this.devices.pci)
+    {
+        this.devices.pci.reset_pam();
     }
 
     this.load_bios();
