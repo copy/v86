@@ -294,6 +294,15 @@ if(cluster.isPrimary)
             expect_mouse_registered: true,
         },
         {
+            name: "Windows ME",
+            skip_if_disk_image_missing: true,
+            hda: root_path + "/images/windowsme-v3.img",
+            timeout: 120,
+            expect_graphical_mode: true,
+            expect_graphical_size: [1024, 768],
+            expect_mouse_registered: true,
+        },
+        {
             name: "Windows 95",
             skip_if_disk_image_missing: true,
             hda: root_path + "/images/w95.img",
