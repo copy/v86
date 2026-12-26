@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
+use std::collections::{BTreeMap, VecDeque};
 use std::iter::FromIterator;
 use std::mem::{self, MaybeUninit};
 use std::ops::{Deref, DerefMut};
@@ -14,6 +14,7 @@ use crate::cpu::cpu;
 use crate::cpu::global_pointers;
 use crate::cpu::memory;
 use crate::cpu_context::CpuContext;
+use crate::hash::{HashMap, HashSet};
 use crate::jit_instructions;
 use crate::opstats;
 use crate::page::Page;
@@ -219,14 +220,14 @@ impl JitState {
         JitState {
             wasm_builder: WasmBuilder::new(),
 
-            entry_points: HashMap::new(),
-            pages: HashMap::new(),
+            entry_points: HashMap::default(),
+            pages: HashMap::default(),
 
             wasm_table_index_free_list: Vec::from_iter(wasm_table_indices),
             compiling: None,
 
             #[cfg(debug_assertions)]
-            wasm_table_index_to_page: HashMap::new(),
+            wasm_table_index_to_page: HashMap::default(),
         }
     }
 }
@@ -466,7 +467,7 @@ fn jit_find_basic_blocks(
                     Some(PageInfo { entry_points, .. }) => {
                         HashSet::from_iter(entry_points.iter().map(|x| x.0))
                     },
-                    None => HashSet::new(),
+                    None => HashSet::default(),
                 };
 
                 if entry_points
@@ -507,10 +508,10 @@ fn jit_find_basic_blocks(
     }
 
     let mut to_visit_stack: Vec<i32> = Vec::new();
-    let mut marked_as_entry: HashSet<i32> = HashSet::new();
+    let mut marked_as_entry: HashSet<i32> = HashSet::default();
     let mut basic_blocks: BTreeMap<u32, BasicBlock> = BTreeMap::new();
-    let mut pages: HashSet<Page> = HashSet::new();
-    let mut page_blacklist = HashSet::new();
+    let mut pages: HashSet<Page> = HashSet::default();
+    let mut page_blacklist = HashSet::default();
 
     // 16-bit doesn't work correctly, most likely due to instruction pointer wrap-around
     let max_pages = if cpu.state_flags.is_32() { unsafe { MAX_PAGES } } else { 1 };
@@ -833,7 +834,7 @@ fn jit_analyze_and_generate(
 
     let existing_entry_points = match ctx.pages.get(&page) {
         Some(PageInfo { entry_points, .. }) => HashSet::from_iter(entry_points.iter().map(|x| x.0)),
-        None => HashSet::new(),
+        None => HashSet::default(),
     };
 
     if entry_points
@@ -874,7 +875,7 @@ fn jit_analyze_and_generate(
         .collect();
     let basic_blocks = jit_find_basic_blocks(ctx, entry_points, cpu.clone());
 
-    let mut pages = HashSet::new();
+    let mut pages = HashSet::default();
 
     for b in basic_blocks.iter() {
         // Remove this assertion once page-crossing jit is enabled
@@ -1003,7 +1004,7 @@ fn jit_analyze_and_generate(
     );
     dbg_assert!(!entries.is_empty());
 
-    let mut page_info = HashMap::new();
+    let mut page_info = HashMap::default();
     for &p in &pages {
         page_info.entry(p).or_insert_with(|| PageInfo {
             wasm_table_index,
@@ -1013,7 +1014,7 @@ fn jit_analyze_and_generate(
         });
         ctx.entry_points
             .entry(p)
-            .or_insert_with(|| (0, HashSet::new()));
+            .or_insert_with(|| (0, HashSet::default()));
     }
     for &(addr, state) in &entries {
         let code = page_info.get_mut(&Page::page_of(addr)).unwrap();
@@ -1091,7 +1092,7 @@ pub fn codegen_finalize_finished(
             .insert(wasm_table_index, pages.keys().copied().collect());
     }
 
-    let mut check_for_unused_wasm_table_index = HashSet::new();
+    let mut check_for_unused_wasm_table_index = HashSet::default();
 
     for (page, mut info) in pages {
         dbg_assert!(info.state_flags == state_flags);
@@ -1264,7 +1265,7 @@ fn jit_generate_module(
         result
     };
 
-    let mut index_for_addr = HashMap::new();
+    let mut index_for_addr = HashMap::default();
     for (i, &addr) in entry_blocks.iter().enumerate() {
         dbg_assert!(i < 0x10000);
         index_for_addr.insert(addr, i as u16);
@@ -1277,7 +1278,7 @@ fn jit_generate_module(
         }
     }
 
-    let mut label_for_addr: HashMap<u32, (Label, Option<u16>)> = HashMap::new();
+    let mut label_for_addr: HashMap<u32, (Label, Option<u16>)> = HashMap::default();
 
     enum Work {
         WasmStructure(WasmStructure),
@@ -1801,7 +1802,7 @@ fn jit_generate_module(
                     codegen::gen_profiler_stat_increment(ctx.builder, stat::DISPATCHER_SMALL);
                     let nexts: HashSet<u32> = next_addr
                         .as_ref()
-                        .map_or(HashSet::new(), |nexts| nexts.iter().copied().collect());
+                        .map_or(HashSet::default(), |nexts| nexts.iter().copied().collect());
                     for &addr in &entries {
                         if nexts.contains(&addr) {
                             continue;
@@ -1843,7 +1844,7 @@ fn jit_generate_module(
                     }
                 }
 
-                let mut olds = HashMap::new();
+                let mut olds = HashMap::default();
                 for &target in entries.iter() {
                     let index = if entries.len() == 1 {
                         None
@@ -1887,7 +1888,7 @@ fn jit_generate_module(
 
                 let targets = next_addr.clone().unwrap();
                 let label = ctx.builder.block_void();
-                let mut olds = HashMap::new();
+                let mut olds = HashMap::default();
                 for &target in targets.iter() {
                     let index = if targets.len() == 1 {
                         None
@@ -2092,7 +2093,7 @@ pub fn jit_increase_hotness_and_maybe_compile(
     let (hotness, entry_points) = ctx.entry_points.entry(page).or_insert_with(|| {
         cpu::tlb_set_has_code(page, true);
         profiler::stat_increment(stat::RUN_INTERPRETED_NEW_PAGE);
-        (0, HashSet::new())
+        (0, HashSet::default())
     });
 
     if !is_near_end_of_page(phys_address) {
@@ -2306,7 +2307,7 @@ pub fn jit_dirty_cache_small(start_addr: u32, end_addr: u32) {
 pub fn jit_clear_cache_js() { jit_clear_cache(&mut get_jit_state()) }
 
 fn jit_clear_cache(ctx: &mut JitState) {
-    let mut pages_with_code = HashSet::new();
+    let mut pages_with_code = HashSet::default();
 
     for &p in ctx.entry_points.keys() {
         pages_with_code.insert(p);
