@@ -348,7 +348,7 @@ SB16.prototype.get_state = function()
     state[31] = this.asp_registers;
 
     // state[32] = this.mpu_read_buffer;
-    state[33] = this.mpu_read_buffer_last_value;
+    state[33] = this.mpu_read_buffer_lastvalue;
 
     state[34] = this.irq;
     state[35] = this.irq_triggered;
@@ -402,7 +402,7 @@ SB16.prototype.set_state = function(state)
     this.asp_registers = state[31];
 
     // this.mpu_read_buffer = state[32];
-    this.mpu_read_buffer_last_value = state[33];
+    this.mpu_read_buffer_lastvalue = state[33] || 0;
 
     this.irq = state[34];
     this.irq_triggered = state[35];

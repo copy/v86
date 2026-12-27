@@ -342,6 +342,7 @@ CPU.prototype.wasm_patch = function()
 
     this.set_tsc = get_import("set_tsc");
     this.store_current_tsc = get_import("store_current_tsc");
+    this.set_control_word = get_import("set_control_word");
 
     this.set_cpuid_level = get_import("set_cpuid_level");
 
@@ -529,6 +530,7 @@ CPU.prototype.get_state = function()
 
     if(this.bios.main) state[95] = this.bios.main;
     if(this.bios.vga) state[96] = this.bios.vga;
+    state[97] = this.fw_pointer;
 
     return state;
 };
@@ -608,7 +610,7 @@ CPU.prototype.set_state = function(state)
     }
     else
     {
-        dbg_assert("Unexpected cpu segment state length:" + state[1].length);
+        dbg_assert(false, "Unexpected cpu segment state length:" + state[1].length);
     }
     this.segment_offsets.set(state[2]);
     this.segment_limits.set(state[3]);
@@ -705,6 +707,7 @@ CPU.prototype.set_state = function(state)
     this.devices.parallel1 && state[91] && this.devices.parallel1.set_state(state[91]);
 
     this.fw_value = state[62];
+    if(state[97] !== undefined) this.fw_pointer = state[97];
 
     state[63] && this.set_state_ioapic(state[63]);
 
@@ -715,16 +718,16 @@ CPU.prototype.set_state = function(state)
     this.fpu_st.set(state[67]);
     this.fpu_stack_empty[0] = state[68];
     this.fpu_stack_ptr[0] = state[69];
-    this.fpu_control_word[0] = state[70];
+    this.set_control_word(state[70]);
     this.fpu_ip[0] = state[71];
     this.fpu_ip_selector[0] = state[72];
     this.fpu_dp[0] = state[73];
     this.fpu_dp_selector[0] = state[74];
     this.fpu_opcode[0] = state[75];
 
-    if(state[86] !== undefined) this.last_result = state[86];
-    if(state[87] !== undefined) this.fpu_status_word = state[87];
-    if(state[88] !== undefined) this.mxcsr = state[88];
+    if(state[86] !== undefined) this.last_result.set(state[86]);
+    if(state[87] !== undefined) this.fpu_status_word.set(state[87]);
+    if(state[88] !== undefined) this.mxcsr.set(state[88]);
 
     const bitmap = new Bitmap(state[78].buffer);
     const packed_memory = state[77];
@@ -793,7 +796,7 @@ CPU.prototype.set_state_apic = function(state)
         apic[2] = state[2]; // timer_divider_shift
         apic[3] = state[3]; // timer_initial_count
         apic[4] = state[4]; // timer_current_count
-        // skip next_tick (in js: state[4]; in rust: apic[6] and apic[7])
+        // skip next_tick (in js: state[5]; in rust: apic[6] and apic[7])
         apic[8] = state[6]; // lvt_timer
         apic[9] = state[7]; // lvt_perf_counter
         apic[10] = state[8]; // lvt_int0
@@ -802,7 +805,7 @@ CPU.prototype.set_state_apic = function(state)
         apic[13] = state[11]; // tpr
         apic[14] = state[12]; // icr0
         apic[15] = state[13]; // icr1
-        apic.set(state[15], 16); // irr
+        apic.set(state[14], 16); // irr
         apic.set(state[15], 24); // isr
         apic.set(state[16], 32); // tmr
         apic[40] = state[17]; // spurious_vector
