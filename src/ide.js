@@ -2875,6 +2875,8 @@ IDEInterface.prototype.get_state = function()
     state[26] = this.data_end;
     state[27] = this.current_atapi_command;
     state[28] = this.buffer;
+    state[29] = this.atapi_sense_key;
+    state[30] = this.atapi_add_sense;
     return state;
 };
 
@@ -2909,6 +2911,8 @@ IDEInterface.prototype.set_state = function(state)
 
     this.data_end = state[26];
     this.current_atapi_command = state[27];
+    this.atapi_sense_key = state[29] || 0;
+    this.atapi_add_sense = state[30] || 0;
 
     this.data16 = new Uint16Array(this.data.buffer);
     this.data32 = new Int32Array(this.data.buffer);

@@ -1085,6 +1085,7 @@ Ne2k.prototype.get_state = function()
     state[14] = this.tsr;
     state[15] = this.mac;
     state[16] = this.memory;
+    state[17] = this.mar;
 
     return state;
 };
@@ -1106,6 +1107,7 @@ Ne2k.prototype.set_state = function(state)
     this.rxcr = state[12];
     this.txcr = state[13];
     this.tsr = state[14];
+    if(state[17] !== undefined) this.mar = state[17];
 
     if(this.preserve_mac_from_state_image)
     {

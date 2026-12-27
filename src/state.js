@@ -310,7 +310,7 @@ export function restore_state(cpu, state)
     {
         const info_block_len = read_state_header(state, true);
 
-        if(info_block_len < 0 || info_block_len + 12 >= state.length)
+        if(info_block_len < 0 || STATE_INFO_BLOCK_START + info_block_len > state.length)
         {
             throw new StateLoadError("Invalid info block length: " + info_block_len);
         }
@@ -324,6 +324,10 @@ export function restore_state(cpu, state)
 
         const buffers = buffer_infos.map(buffer_info => {
             const offset = buffer_block_start + buffer_info.offset;
+            if(!(buffer_info.offset >= 0 && buffer_info.length >= 0 && offset + buffer_info.length <= state.length))
+            {
+                throw new StateLoadError("Invalid buffer: offset=" + buffer_info.offset + " length=" + buffer_info.length);
+            }
             return state.slice(offset, offset + buffer_info.length).buffer;
         });
 
