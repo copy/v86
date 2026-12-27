@@ -64,11 +64,15 @@ pub unsafe fn zstd_free_ctx(ctx: *mut ZstdContext) {
         alloc::Layout::from_size_align((*ctx).src_size as usize, 1).unwrap(),
     );
     ZSTD_freeDStream((*ctx).ctx);
-    std::ptr::drop_in_place(ctx);
+    alloc::dealloc(ctx as *mut u8, alloc::Layout::new::<ZstdContext>());
 }
 
 #[no_mangle]
 pub unsafe fn zstd_read(ctx: *mut ZstdContext, length: u32) -> *mut u8 {
+    if length == 0 {
+        // allocations must be non-zero
+        return std::ptr::NonNull::<u8>::dangling().as_ptr();
+    }
     let dst = alloc::alloc(alloc::Layout::from_size_align(length as usize, 1).unwrap());
     let mut dst_pos = 0;
     let result = ZSTD_decompressStream_simpleArgs(
@@ -85,12 +89,11 @@ pub unsafe fn zstd_read(ctx: *mut ZstdContext, length: u32) -> *mut u8 {
             "ZSTD_decompressStream_simpleArgs returned error: {}",
             result
         );
-        dbg_assert!(false);
         zstd_read_free(dst, length);
         return std::ptr::null_mut::<u8>();
     }
     if dst_pos != length {
-        dbg_assert!(false, "ZSTD: Partial read");
+        dbg_log!("ZSTD: Partial read");
         zstd_read_free(dst, length);
         return std::ptr::null_mut::<u8>();
     }
@@ -98,6 +101,9 @@ pub unsafe fn zstd_read(ctx: *mut ZstdContext, length: u32) -> *mut u8 {
 }
 #[no_mangle]
 pub unsafe fn zstd_read_free(ptr: *mut u8, length: u32) {
+    if length == 0 {
+        return;
+    }
     alloc::dealloc(
         ptr,
         alloc::Layout::from_size_align(length as usize, 1).unwrap(),

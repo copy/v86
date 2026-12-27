@@ -232,7 +232,7 @@ export function restore_state(cpu, state)
                     "real=" + len + " header=" + header_block[STATE_INDEX_TOTAL_LEN]);
         }
 
-        return header_block[STATE_INDEX_INFO_LEN];
+        return header_block;
     }
 
     function read_info_block(info_block_buffer)
@@ -244,34 +244,58 @@ export function restore_state(cpu, state)
     if(state.length >= 4 && new Uint32Array(state.slice(0, 4).buffer)[0] === ZSTD_MAGIC)
     {
         const ctx = cpu.zstd_create_ctx(state.length);
+        let state_object;
 
-        new Uint8Array(cpu.wasm_memory.buffer, cpu.zstd_get_src_ptr(ctx) >>> 0, state.length).set(state);
-
-        let ptr = cpu.zstd_read(ctx, 16);
-        const header_block = new Uint8Array(cpu.wasm_memory.buffer, ptr >>> 0, 16);
-        const info_block_len = read_state_header(header_block, false);
-        cpu.zstd_read_free(ptr, 16);
-
-        ptr = cpu.zstd_read(ctx, info_block_len);
-        const info_block_buffer = new Uint8Array(cpu.wasm_memory.buffer, ptr >>> 0, info_block_len);
-        const info_block_obj = read_info_block(info_block_buffer);
-        cpu.zstd_read_free(ptr, info_block_len);
-
-        let state_object = info_block_obj["state"];
-        const buffer_infos = info_block_obj["buffer_infos"];
-        const buffers = [];
-
-        let position = STATE_INFO_BLOCK_START + info_block_len;
-
-        for(const buffer_info of buffer_infos)
+        // copies the next length bytes of the decompressed state to dest at offset
+        const zstd_read_into = (dest, offset, length) =>
         {
-            const front_padding = (position + 3 & ~3) - position;
-            const CHUNK_SIZE = 1 * 1024 * 1024;
-
-            if(buffer_info.length > CHUNK_SIZE)
+            const ptr = cpu.zstd_read(ctx, length) >>> 0;
+            if(!ptr)
             {
-                const ptr = cpu.zstd_read(ctx, front_padding) >>> 0;
-                cpu.zstd_read_free(ptr, front_padding);
+                throw new StateLoadError("Decompression failed (corrupt or truncated state)");
+            }
+            dest.set(new Uint8Array(cpu.wasm_memory.buffer, ptr, length), offset);
+            cpu.zstd_read_free(ptr, length);
+        };
+        const zstd_read = length =>
+        {
+            const result = new Uint8Array(length);
+            zstd_read_into(result, 0, length);
+            return result;
+        };
+
+        try
+        {
+            new Uint8Array(cpu.wasm_memory.buffer, cpu.zstd_get_src_ptr(ctx) >>> 0, state.length).set(state);
+
+            const header_block = read_state_header(zstd_read(STATE_INFO_BLOCK_START), false);
+            const info_block_len = header_block[STATE_INDEX_INFO_LEN];
+            const total_len = header_block[STATE_INDEX_TOTAL_LEN];
+
+            if(info_block_len < 0 || STATE_INFO_BLOCK_START + info_block_len > total_len)
+            {
+                throw new StateLoadError("Invalid info block length: " + info_block_len);
+            }
+
+            const info_block_obj = read_info_block(zstd_read(info_block_len));
+
+            state_object = info_block_obj["state"];
+            const buffer_infos = info_block_obj["buffer_infos"];
+            const buffers = [];
+
+            let position = STATE_INFO_BLOCK_START + info_block_len;
+
+            for(const buffer_info of buffer_infos)
+            {
+                const front_padding = (position + 3 & ~3) - position;
+                const CHUNK_SIZE = 1 * 1024 * 1024;
+
+                if(!(buffer_info.length >= 0 && position + front_padding + buffer_info.length <= total_len))
+                {
+                    throw new StateLoadError("Invalid buffer: offset=" + buffer_info.offset + " length=" + buffer_info.length);
+                }
+
+                zstd_read(front_padding);
 
                 const buffer = new Uint8Array(buffer_info.length);
                 buffers.push(buffer.buffer);
@@ -279,36 +303,33 @@ export function restore_state(cpu, state)
                 let have = 0;
                 while(have < buffer_info.length)
                 {
-                    const remaining = buffer_info.length - have;
-                    dbg_assert(remaining >= 0);
-                    const to_read = Math.min(remaining, CHUNK_SIZE);
-
-                    const ptr = cpu.zstd_read(ctx, to_read);
-                    buffer.set(new Uint8Array(cpu.wasm_memory.buffer, ptr >>> 0, to_read), have);
-                    cpu.zstd_read_free(ptr, to_read);
-
+                    const to_read = Math.min(buffer_info.length - have, CHUNK_SIZE);
+                    zstd_read_into(buffer, have, to_read);
                     have += to_read;
                 }
-            }
-            else
-            {
-                const ptr = cpu.zstd_read(ctx, front_padding + buffer_info.length);
-                const offset = (ptr >>> 0) + front_padding;
-                buffers.push(cpu.wasm_memory.buffer.slice(offset, offset + buffer_info.length));
-                cpu.zstd_read_free(ptr, front_padding + buffer_info.length);
+
+                position += front_padding + buffer_info.length;
             }
 
-            position += front_padding + buffer_info.length;
+            if((position + 3 & ~3) !== total_len)
+            {
+                throw new StateLoadError(
+                        "Length doesn't match header: " +
+                        "real=" + (position + 3 & ~3) + " header=" + total_len);
+            }
+
+            state_object = restore_buffers(state_object, buffers);
+        }
+        finally
+        {
+            cpu.zstd_free_ctx(ctx);
         }
 
-        state_object = restore_buffers(state_object, buffers);
         cpu.set_state(state_object);
-
-        cpu.zstd_free_ctx(ctx);
     }
     else
     {
-        const info_block_len = read_state_header(state, true);
+        const info_block_len = read_state_header(state, true)[STATE_INDEX_INFO_LEN];
 
         if(info_block_len < 0 || STATE_INFO_BLOCK_START + info_block_len > state.length)
         {
