@@ -2067,6 +2067,7 @@ pub unsafe fn do_page_walk(
 ) -> OrPageFault<std::num::NonZeroI32> {
     let global;
     let mut allow_user = true;
+    let mut allow_write = true;
     let page = (addr as u32 >> 12) as i32;
     let high;
 
@@ -2151,7 +2152,7 @@ pub unsafe fn do_page_walk(
         }
 
         let kernel_write_override = !user && 0 == cr0 & CR0_WP;
-        let mut allow_write = page_dir_entry & PAGE_TABLE_RW_MASK != 0;
+        allow_write &= page_dir_entry & PAGE_TABLE_RW_MASK != 0;
         allow_user &= page_dir_entry & PAGE_TABLE_USER_MASK != 0;
 
         if 0 != page_dir_entry & PAGE_TABLE_PSE_MASK && (pae || 0 != cr4 & CR4_PSE) {
@@ -2306,7 +2307,7 @@ pub unsafe fn do_page_walk(
     };
     let info_bits = TLB_VALID
         | if for_writing { 0 } else { TLB_READONLY }
-        | if allow_user { 0 } else { TLB_NO_USER }
+        | if allow_user && (allow_write || !for_writing) { 0 } else { TLB_NO_USER }
         | if is_in_mapped_range { TLB_IN_MAPPED_RANGE } else { 0 }
         | if global && 0 != cr4 & CR4_PGE { TLB_GLOBAL } else { 0 }
         | if has_code { TLB_HAS_CODE } else { 0 }
