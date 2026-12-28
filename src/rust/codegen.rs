@@ -2583,7 +2583,13 @@ pub fn gen_trigger_gp(ctx: &mut JitContext, error_code: u32) {
 }
 
 pub fn gen_condition_fn_negated(ctx: &mut JitContext, condition: u8) {
-    gen_condition_fn(ctx, condition ^ 1)
+    if condition == 0xE0 || condition == 0xE1 {
+        gen_condition_fn(ctx, condition);
+        ctx.builder.eqz_i32();
+    }
+    else {
+        gen_condition_fn(ctx, condition ^ 1)
+    }
 }
 
 pub fn gen_condition_fn(ctx: &mut JitContext, condition: u8) {
