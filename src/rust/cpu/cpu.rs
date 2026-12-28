@@ -258,6 +258,7 @@ pub const TLB_IN_MAPPED_RANGE: i32 = 1 << 3;
 pub const TLB_GLOBAL: i32 = 1 << 4;
 pub const TLB_HAS_CODE: i32 = 1 << 5;
 pub const TLB_NO_EXEC: i32 = 1 << 6;
+pub const TLB_LARGE: i32 = 1 << 7;
 pub const IVT_SIZE: u32 = 0x400;
 pub const CPU_EXCEPTION_DE: i32 = 0;
 pub const CPU_EXCEPTION_DB: i32 = 1;
@@ -2068,6 +2069,7 @@ pub unsafe fn do_page_walk(
     let global;
     let mut allow_user = true;
     let mut allow_write = true;
+    let mut large = false;
     let page = (addr as u32 >> 12) as i32;
     let high;
 
@@ -2192,7 +2194,8 @@ pub unsafe fn do_page_walk(
             else {
                 page_dir_entry as u32 & 0xFFC00000 | (addr & 0x3FF000) as u32
             };
-            global = page_dir_entry & PAGE_TABLE_GLOBAL_MASK == PAGE_TABLE_GLOBAL_MASK
+            global = page_dir_entry & PAGE_TABLE_GLOBAL_MASK == PAGE_TABLE_GLOBAL_MASK;
+            large = true
         }
         else {
             let (page_table_addr, page_table_entry) = if pae {
@@ -2311,7 +2314,8 @@ pub unsafe fn do_page_walk(
         | if is_in_mapped_range { TLB_IN_MAPPED_RANGE } else { 0 }
         | if global && 0 != cr4 & CR4_PGE { TLB_GLOBAL } else { 0 }
         | if has_code { TLB_HAS_CODE } else { 0 }
-        | if no_exec { TLB_NO_EXEC } else { 0 };
+        | if no_exec { TLB_NO_EXEC } else { 0 }
+        | if large { TLB_LARGE } else { 0 };
 
     let tlb_entry = (high + memory::mem8 as u32) as i32 ^ page << 12 | info_bits;
 
@@ -2485,8 +2489,7 @@ pub unsafe fn trigger_pagefault(
     *cr.offset(2) = addr;
     // invalidate tlb entry
     let page = ((addr as u32) >> 12) as i32;
-    clear_tlb_code(page);
-    tlb_data[page as usize] = 0;
+    invalidate_tlb_page(page);
     let instruction_fetch = is_instruction_fetch
         && (*cr.offset(4) & CR4_SMEP != 0 || *cr.offset(4) & CR4_PAE != 0 && *efer & EFER_NXE != 0);
     let error_code = (instruction_fetch as i32) << 4
@@ -4526,15 +4529,27 @@ pub fn clear_tlb_code(page: i32) {
     }
 }
 
+unsafe fn invalidate_tlb_page(page: i32) {
+    let large_page_count = if *cr.offset(4) & CR4_PAE != 0 { 0x200 } else { 0x400 };
+    let start = page & !(large_page_count - 1);
+    for p in start..start + large_page_count {
+        if tlb_data[p as usize] & TLB_LARGE != 0 {
+            clear_tlb_code(p);
+            tlb_data[p as usize] = 0;
+        }
+    }
+    clear_tlb_code(page);
+    tlb_data[page as usize] = 0;
+    *last_virt_eip = -1;
+}
+
 pub unsafe fn invlpg(addr: i32) {
     let page = (addr as u32 >> 12) as i32;
     // Note: Doesn't remove this page from valid_tlb_entries: This isn't
     // necessary, because when valid_tlb_entries grows too large, it will be
     // empties by calling clear_tlb, which removes this entry as it isn't global.
     // This however means that valid_tlb_entries can contain some invalid entries
-    clear_tlb_code(page);
-    tlb_data[page as usize] = 0;
-    *last_virt_eip = -1;
+    invalidate_tlb_page(page);
 }
 
 #[no_mangle]
