@@ -164,7 +164,7 @@ download them directly from the website using:
 
 Run integration tests: `make tests`
 
-Run all tests: `make jshint rustfmt kvm-unit-test nasmtests nasmtests-force-jit expect-tests jitpagingtests qemutests rust-test tests`
+Run all tests: `make rustfmt all-tests`
 
 See [tests/Readme.md](tests/Readme.md) for more information.
 
@@ -212,7 +212,7 @@ repository under their own licenses:
 - [`lib/softfloat/softfloat.c`](lib/softfloat/softfloat.c)
 - [`lib/zstd/zstddeclib.c`](lib/zstd/zstddeclib.c)
 - [`tests/kvm-unit-tests/`](tests/kvm-unit-tests)
-- [`tests/qemutests/`](tests/qemutests)
+- [`tests/qemu/`](tests/qemu)
 - [`src/floppy.js/`](src/floppy.js) contains parts ported from qemu under the MIT license, see LICENSE.MIT.
 
 ## Credits
