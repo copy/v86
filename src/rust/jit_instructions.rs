@@ -2842,15 +2842,16 @@ define_instruction_read16!(gen_test16, instr16_85_mem_jit, instr16_85_reg_jit);
 define_instruction_read32!(gen_test32, instr32_85_mem_jit, instr32_85_reg_jit);
 
 pub fn instr_86_mem_jit(ctx: &mut JitContext, modrm_byte: ModrmByte, r: u32) {
-    codegen::gen_modrm_resolve_with_local(ctx, modrm_byte, &|ctx, addr| {
-        codegen::gen_safe_read_write(ctx, BitSize::BYTE, addr, &|ref mut ctx| {
-            codegen::gen_get_reg8(ctx, r);
-            let tmp = ctx.builder.set_new_local();
-            codegen::gen_set_reg8(ctx, r);
-            ctx.builder.get_local(&tmp);
-            ctx.builder.free_local(tmp);
-        });
+    codegen::gen_modrm_resolve(ctx, modrm_byte);
+    let address_local = ctx.builder.set_new_local();
+    codegen::gen_safe_read_write(ctx, BitSize::BYTE, &address_local, &|ref mut ctx| {
+        codegen::gen_get_reg8(ctx, r);
+        let tmp = ctx.builder.set_new_local();
+        codegen::gen_set_reg8(ctx, r);
+        ctx.builder.get_local(&tmp);
+        ctx.builder.free_local(tmp);
     });
+    ctx.builder.free_local(address_local);
 }
 pub fn instr_86_reg_jit(ctx: &mut JitContext, r1: u32, r2: u32) {
     codegen::gen_get_reg8(ctx, r2);
@@ -2862,26 +2863,28 @@ pub fn instr_86_reg_jit(ctx: &mut JitContext, r1: u32, r2: u32) {
     ctx.builder.free_local(tmp);
 }
 pub fn instr16_87_mem_jit(ctx: &mut JitContext, modrm_byte: ModrmByte, r: u32) {
-    codegen::gen_modrm_resolve_with_local(ctx, modrm_byte, &|ctx, addr| {
-        codegen::gen_safe_read_write(ctx, BitSize::WORD, addr, &|ref mut ctx| {
-            codegen::gen_get_reg16(ctx, r);
-            let tmp = ctx.builder.set_new_local();
-            codegen::gen_set_reg16(ctx, r);
-            ctx.builder.get_local(&tmp);
-            ctx.builder.free_local(tmp);
-        });
+    codegen::gen_modrm_resolve(ctx, modrm_byte);
+    let address_local = ctx.builder.set_new_local();
+    codegen::gen_safe_read_write(ctx, BitSize::WORD, &address_local, &|ref mut ctx| {
+        codegen::gen_get_reg16(ctx, r);
+        let tmp = ctx.builder.set_new_local();
+        codegen::gen_set_reg16(ctx, r);
+        ctx.builder.get_local(&tmp);
+        ctx.builder.free_local(tmp);
     });
+    ctx.builder.free_local(address_local);
 }
 pub fn instr32_87_mem_jit(ctx: &mut JitContext, modrm_byte: ModrmByte, r: u32) {
-    codegen::gen_modrm_resolve_with_local(ctx, modrm_byte, &|ctx, addr| {
-        codegen::gen_safe_read_write(ctx, BitSize::DWORD, addr, &|ref mut ctx| {
-            codegen::gen_get_reg32(ctx, r);
-            let tmp = ctx.builder.set_new_local();
-            codegen::gen_set_reg32(ctx, r);
-            ctx.builder.get_local(&tmp);
-            ctx.builder.free_local(tmp);
-        });
+    codegen::gen_modrm_resolve(ctx, modrm_byte);
+    let address_local = ctx.builder.set_new_local();
+    codegen::gen_safe_read_write(ctx, BitSize::DWORD, &address_local, &|ref mut ctx| {
+        codegen::gen_get_reg32(ctx, r);
+        let tmp = ctx.builder.set_new_local();
+        codegen::gen_set_reg32(ctx, r);
+        ctx.builder.get_local(&tmp);
+        ctx.builder.free_local(tmp);
     });
+    ctx.builder.free_local(address_local);
 }
 pub fn instr16_87_reg_jit(ctx: &mut JitContext, r1: u32, r2: u32) {
     codegen::gen_get_reg16(ctx, r2);
