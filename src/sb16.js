@@ -1453,7 +1453,7 @@ register_mixer_write(0x46, function(data)
 {
     this.mixer_registers[0x46] = data;
     data >>>= 3;
-    this.bus.send("mixer-bass-right", data - (data < 16 ? 14 : 16));
+    this.bus.send("mixer-bass-left", data - (data < 16 ? 14 : 16));
 });
 
 // Bass Right.
