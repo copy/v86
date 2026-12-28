@@ -86,6 +86,7 @@ jobs:
           tests/kvm-unit-tests/run.mjs tests/kvm-unit-tests/x86/realmode.flat
           tests/kvm-unit-tests/run.mjs tests/kvm-unit-tests/x86/pat.flat
           tests/kvm-unit-tests/run.mjs tests/kvm-unit-tests/x86/nx.flat
+          tests/kvm-unit-tests/run.mjs tests/kvm-unit-tests/x86/pgwalk-l2-wp-user.flat
           DISABLE_JIT=1 tests/kvm-unit-tests/run.mjs tests/kvm-unit-tests/x86/nx.flat
 
       - name: Fetch namsmtests cache
