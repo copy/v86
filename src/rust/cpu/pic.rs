@@ -116,9 +116,9 @@ impl Pic0 {
         }
 
         let irq_mask = enabled_irr & (!enabled_irr + 1);
-        let special_mask = if self.special_mask_mode { self.irq_mask } else { 0xFF };
+        let isr = if self.special_mask_mode { self.isr & self.irq_mask } else { self.isr };
 
-        if self.isr != 0 && (self.isr & (!self.isr + 1) & special_mask) <= irq_mask {
+        if isr != 0 && (isr & (!isr + 1)) <= irq_mask {
             // wait for eoi of higher or same priority interrupt
             if PIC_LOG {
                 dbg_log!(
