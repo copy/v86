@@ -318,17 +318,37 @@ pub unsafe fn enter16(size: i32, mut nesting_level: i32) {
     let frame_temp = read_reg32(ESP) - 2;
 
     if nesting_level > 0 {
-        let mut tmp_ebp = read_reg32(EBP);
-        for _ in 1..nesting_level {
-            tmp_ebp -= 2;
-            push16(safe_read16(ss + (tmp_ebp & ss_mask)).unwrap()).unwrap();
+        return_on_pagefault!(writable_or_pagefault(
+            ss + (frame_temp - 2 * nesting_level & ss_mask),
+            2 * (nesting_level + 1)
+        ));
+        if nesting_level > 1 {
+            return_on_pagefault!(readable_or_pagefault(
+                ss + (read_reg32(EBP) - 2 * (nesting_level - 1) & ss_mask),
+                2 * (nesting_level - 1)
+            ));
         }
-        push16(frame_temp).unwrap();
     }
 
     return_on_pagefault!(safe_write16(ss + (frame_temp & ss_mask), read_reg16(BP)));
+
+    if nesting_level > 0 {
+        // the old ebp is pushed first, as the frame pointers read below may overlap with it
+        let mut tmp_ebp = read_reg32(EBP);
+        for i in 1..nesting_level {
+            tmp_ebp -= 2;
+            let value = safe_read16(ss + (tmp_ebp & ss_mask)).unwrap();
+            safe_write16(ss + (frame_temp - 2 * i & ss_mask), value).unwrap();
+        }
+        safe_write16(
+            ss + (frame_temp - 2 * nesting_level & ss_mask),
+            frame_temp & 0xFFFF,
+        )
+        .unwrap();
+    }
+
     write_reg16(BP, frame_temp);
-    adjust_stack_reg(-size - 2);
+    adjust_stack_reg(-size - 2 - 2 * nesting_level);
 }
 
 pub unsafe fn enter32(size: i32, mut nesting_level: i32) {
@@ -348,17 +368,33 @@ pub unsafe fn enter32(size: i32, mut nesting_level: i32) {
     let frame_temp = read_reg32(ESP) - 4;
 
     if nesting_level > 0 {
-        let mut tmp_ebp = read_reg32(EBP);
-        for _ in 1..nesting_level {
-            tmp_ebp -= 4;
-            push32(safe_read32s(ss + (tmp_ebp & ss_mask)).unwrap()).unwrap();
+        return_on_pagefault!(writable_or_pagefault(
+            ss + (frame_temp - 4 * nesting_level & ss_mask),
+            4 * (nesting_level + 1)
+        ));
+        if nesting_level > 1 {
+            return_on_pagefault!(readable_or_pagefault(
+                ss + (read_reg32(EBP) - 4 * (nesting_level - 1) & ss_mask),
+                4 * (nesting_level - 1)
+            ));
         }
-        push32(frame_temp).unwrap();
     }
 
     return_on_pagefault!(safe_write32(ss + (frame_temp & ss_mask), read_reg32(EBP)));
+
+    if nesting_level > 0 {
+        // the old ebp is pushed first, as the frame pointers read below may overlap with it
+        let mut tmp_ebp = read_reg32(EBP);
+        for i in 1..nesting_level {
+            tmp_ebp -= 4;
+            let value = safe_read32s(ss + (tmp_ebp & ss_mask)).unwrap();
+            safe_write32(ss + (frame_temp - 4 * i & ss_mask), value).unwrap();
+        }
+        safe_write32(ss + (frame_temp - 4 * nesting_level & ss_mask), frame_temp).unwrap();
+    }
+
     write_reg32(EBP, frame_temp);
-    adjust_stack_reg(-size - 4);
+    adjust_stack_reg(-size - 4 - 4 * nesting_level);
 }
 
 pub unsafe fn setcc_reg(condition: bool, r: i32) { write_reg8(r, condition as i32); }
