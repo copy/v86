@@ -1157,6 +1157,13 @@ fn update_tlb_code_ctx(ctx: &JitState, virt_page: Page, phys_page: Page) {
         },
     };
 
+    if info.state_flags.cpl3()
+        && unsafe { cpu::tlb_data[virt_page.to_u32() as usize] } & cpu::TLB_NO_USER != 0
+    {
+        cpu::clear_tlb_code(virt_page.to_u32() as i32);
+        return;
+    }
+
     let c = match unsafe { cpu::tlb_code[virt_page.to_u32() as usize] } {
         None => {
             let state_table = [u16::MAX; 0x1000];
