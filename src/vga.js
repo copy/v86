@@ -2085,9 +2085,9 @@ VGAScreen.prototype.port3D5_read = function()
         case 0xB:
             return this.cursor_scanline_end;
         case 0xC:
-            return this.start_address & 0xFF;
-        case 0xD:
             return this.start_address >> 8;
+        case 0xD:
+            return this.start_address & 0xFF;
         case 0xE:
             return this.cursor_address >> 8;
         case 0xF:
