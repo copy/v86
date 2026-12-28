@@ -344,6 +344,8 @@ kvm-unit-test: build/v86-debug.wasm
 	tests/kvm-unit-tests/run.mjs tests/kvm-unit-tests/x86/pgwalk-m1-invlpg-largepage.flat
 	tests/kvm-unit-tests/run.mjs tests/kvm-unit-tests/x86/pgwalk-m2-pae-pse.flat
 	tests/kvm-unit-tests/run.mjs tests/kvm-unit-tests/x86/pgwalk-l3-cr3-pcd.flat
+	tests/kvm-unit-tests/run.mjs tests/kvm-unit-tests/x86/pgwalk-jit-alias-jump.flat
+	tests/kvm-unit-tests/run.mjs tests/kvm-unit-tests/x86/pgwalk-jit-alias-jcc.flat
 	TEST_ACPI=1 tests/kvm-unit-tests/run.mjs tests/kvm-unit-tests/x86/jit-apic-irq.flat
 
 kvm-unit-test-release: build/libv86.mjs build/v86.wasm
@@ -358,6 +360,8 @@ kvm-unit-test-release: build/libv86.mjs build/v86.wasm
 	TEST_RELEASE_BUILD=1 tests/kvm-unit-tests/run.mjs tests/kvm-unit-tests/x86/pgwalk-m1-invlpg-largepage.flat
 	TEST_RELEASE_BUILD=1 tests/kvm-unit-tests/run.mjs tests/kvm-unit-tests/x86/pgwalk-m2-pae-pse.flat
 	TEST_RELEASE_BUILD=1 tests/kvm-unit-tests/run.mjs tests/kvm-unit-tests/x86/pgwalk-l3-cr3-pcd.flat
+	TEST_RELEASE_BUILD=1 tests/kvm-unit-tests/run.mjs tests/kvm-unit-tests/x86/pgwalk-jit-alias-jump.flat
+	TEST_RELEASE_BUILD=1 tests/kvm-unit-tests/run.mjs tests/kvm-unit-tests/x86/pgwalk-jit-alias-jcc.flat
 	TEST_RELEASE_BUILD=1 TEST_ACPI=1 tests/kvm-unit-tests/run.mjs tests/kvm-unit-tests/x86/jit-apic-irq.flat
 
 expect-tests: build/v86-debug.wasm build/libwabt.cjs

@@ -91,6 +91,8 @@ jobs:
           tests/kvm-unit-tests/run.mjs tests/kvm-unit-tests/x86/pgwalk-m1-invlpg-largepage.flat
           tests/kvm-unit-tests/run.mjs tests/kvm-unit-tests/x86/pgwalk-m2-pae-pse.flat
           tests/kvm-unit-tests/run.mjs tests/kvm-unit-tests/x86/pgwalk-l3-cr3-pcd.flat
+          tests/kvm-unit-tests/run.mjs tests/kvm-unit-tests/x86/pgwalk-jit-alias-jump.flat
+          tests/kvm-unit-tests/run.mjs tests/kvm-unit-tests/x86/pgwalk-jit-alias-jcc.flat
           DISABLE_JIT=1 tests/kvm-unit-tests/run.mjs tests/kvm-unit-tests/x86/nx.flat
 
       - name: Fetch namsmtests cache

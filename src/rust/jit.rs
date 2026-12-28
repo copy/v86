@@ -261,6 +261,22 @@ pub struct BasicBlock {
     pub number_of_instructions: u32,
 }
 
+fn jump_changes_page(
+    block: &BasicBlock,
+    jump_offset: i32,
+    jump_offset_is_32: bool,
+    cs_offset: u32,
+) -> bool {
+    let virt_end_addr = block.virt_addr & !0xFFF | block.end_addr as i32 & 0xFFF;
+    let jump_target = if jump_offset_is_32 {
+        virt_end_addr + jump_offset
+    }
+    else {
+        cs_offset as i32 + (virt_end_addr - cs_offset as i32 + jump_offset & 0xFFFF)
+    };
+    Page::page_of(jump_target as u32) != Page::page_of(block.virt_addr as u32)
+}
+
 #[derive(Copy, Clone, PartialEq)]
 pub struct CachedCode {
     pub wasm_table_index: WasmTableIndex,
@@ -1372,7 +1388,12 @@ fn jit_generate_module(
                         // - All instructions that don't change eip
                         // - Unconditional jumps
 
-                        if Page::page_of(next_block_addr) != Page::page_of(block.addr) {
+                        if jump_changes_page(
+                            block,
+                            jump_offset,
+                            jump_offset_is_32,
+                            ctx.cpu.cs_offset,
+                        ) {
                             if jump_offset_is_32 {
                                 codegen::gen_set_eip_low_bits_and_jump_rel32(
                                     ctx.builder,
@@ -1505,8 +1526,14 @@ fn jit_generate_module(
                             };
 
                             if let Some(next_block_addr) = next_block_addr {
-                                if Page::page_of(next_block_addr) != Page::page_of(block.addr) {
-                                    dbg_assert!(case == Case::BranchTaken); // currently not possible in other case
+                                if case == Case::BranchTaken
+                                    && jump_changes_page(
+                                        block,
+                                        jump_offset,
+                                        jump_offset_is_32,
+                                        ctx.cpu.cs_offset,
+                                    )
+                                {
                                     if is_first {
                                         ctx.builder.if_i32();
                                     }
@@ -1687,10 +1714,16 @@ fn jit_generate_module(
                             let next_block_branch_taken_addr =
                                 next_block_branch_taken_addr.unwrap();
 
+                            let page_switch = jump_changes_page(
+                                block,
+                                jump_offset,
+                                jump_offset_is_32,
+                                ctx.cpu.cs_offset,
+                            );
+
                             dbg_log!(
                                 "Conditional control flow: fallthrough in both cases, page_switch={} next_is_multi={}",
-                                Page::page_of(next_block_branch_taken_addr)
-                                    != Page::page_of(block.addr),
+                                page_switch,
                                 next_addr.as_ref().unwrap().len() > 1,
                             );
 
@@ -1698,9 +1731,7 @@ fn jit_generate_module(
                                 Page::page_of(next_block_addr) == Page::page_of(block.addr)
                             ); // currently not possible
 
-                            if Page::page_of(next_block_branch_taken_addr)
-                                != Page::page_of(block.addr)
-                            {
+                            if page_switch {
                                 codegen::gen_condition_fn(ctx, condition);
                                 ctx.builder.if_void();
 
@@ -1737,19 +1768,21 @@ fn jit_generate_module(
                                     next_block_branch_taken_addr,
                                 );
 
-                                dbg_assert!(next_addr.unwrap().len() > 1);
+                                // both branches can lead to the same block if the page is mapped
+                                // more than once
+                                if next_addr.unwrap().len() > 1 {
+                                    let target_index_taken =
+                                        *index_for_addr.get(&next_block_branch_taken_addr).unwrap();
+                                    let target_index_not_taken =
+                                        *index_for_addr.get(&next_block_addr).unwrap();
 
-                                let target_index_taken =
-                                    *index_for_addr.get(&next_block_branch_taken_addr).unwrap();
-                                let target_index_not_taken =
-                                    *index_for_addr.get(&next_block_addr).unwrap();
+                                    ctx.builder.const_i32(target_index_taken.into());
+                                    ctx.builder.set_local(target_block);
 
-                                ctx.builder.const_i32(target_index_taken.into());
-                                ctx.builder.set_local(target_block);
-
-                                ctx.builder.else_();
-                                ctx.builder.const_i32(target_index_not_taken.into());
-                                ctx.builder.set_local(target_block);
+                                    ctx.builder.else_();
+                                    ctx.builder.const_i32(target_index_not_taken.into());
+                                    ctx.builder.set_local(target_block);
+                                }
 
                                 ctx.builder.block_end();
                             }
