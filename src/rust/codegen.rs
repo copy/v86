@@ -2454,6 +2454,7 @@ pub fn gen_test_le(ctx: &mut JitContext, negate: ConditionNegate) {
 }
 
 pub fn gen_test_loopnz(ctx: &mut JitContext, is_asize_32: bool) {
+    ctx.previous_instruction = Instruction::Other; // ecx has been modified
     gen_test_loop(ctx, is_asize_32);
     ctx.builder.eqz_i32();
     gen_getzf(ctx, ConditionNegate::False);
@@ -2461,6 +2462,7 @@ pub fn gen_test_loopnz(ctx: &mut JitContext, is_asize_32: bool) {
     ctx.builder.eqz_i32();
 }
 pub fn gen_test_loopz(ctx: &mut JitContext, is_asize_32: bool) {
+    ctx.previous_instruction = Instruction::Other; // ecx has been modified
     gen_test_loop(ctx, is_asize_32);
     ctx.builder.eqz_i32();
     gen_getzf(ctx, ConditionNegate::False);
