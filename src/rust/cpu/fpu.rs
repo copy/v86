@@ -794,7 +794,7 @@ pub unsafe fn fpu_fxtract() {
         let exp = st0.exponent();
         fpu_write_st(*fpu_stack_ptr as i32, F80::of_i32(exp.into()));
         fpu_push(F80 {
-            sign_exponent: 0x3FFF,
+            sign_exponent: st0.sign_exponent & 0x8000 | 0x3FFF,
             mantissa: st0.mantissa,
         });
     }
