@@ -4817,7 +4817,6 @@ pub unsafe fn reset_cpu() {
 
     *last_virt_eip = -1;
 
-    *instruction_counter = 0;
     *previous_ip = 0;
     *in_hlt = false;
 
